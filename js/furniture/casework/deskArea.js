@@ -285,25 +285,25 @@ export function buildDeskArea(ctx, cfg, bookCollector) {
       rng,
     });
     bookCollector.addHorizontalStack({
-      x: 1.68,
+      x: 1.44,
       yBottom: topY,
       z: 3.87,
       count: 3,
-      baseLength: 0.23,
-      baseDepth: 0.17,
+      baseLength: 0.22,
+      baseDepth: 0.16,
       yaw: -0.18,
       rng,
     });
   }
 
-  // 2g. 书桌东端（靠南墙 x=1.24..1.83）：格子柜 + 小抽屉塔 + 复古小音箱 + 相机（参考 2.png）
+  // 2g. 书桌东端（适配 1.60m 书桌，靠南墙 x=1.06..1.59）：格子柜 + 小抽屉塔 + 复古小音箱 + 相机
   {
     const orgZ = 4.21;
     const orgD = 0.24;
 
-    // 3×3 实木格子柜（x = 1.24 -> 1.50，高 0.26）
-    const gx0 = 1.24;
-    const gw = 0.26;
+    // 3×3 实木格子柜（x = 1.06 -> 1.29，高 0.26）
+    const gx0 = 1.06;
+    const gw = 0.23;
     const gh = 0.26;
     const gxMid = gx0 + gw / 2;
     const gt = 0.012;
@@ -341,9 +341,9 @@ export function buildDeskArea(ctx, cfg, bookCollector) {
       radius: 0.002,
     });
 
-    // 5 层实木小抽屉塔（x = 1.52 -> 1.83，高 0.34）
-    const tx0 = 1.52;
-    const tw = 0.31;
+    // 5 层实木小抽屉塔（x = 1.31 -> 1.59，高 0.34）
+    const tx0 = 1.31;
+    const tw = 0.28;
     const th = 0.34;
     const txMid = tx0 + tw / 2;
     batch.addBox('wood_golden_teak', tw, th, orgD, {

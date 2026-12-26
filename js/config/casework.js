@@ -110,13 +110,13 @@ export const caseworkConfig = {
     removed: true,
   },
 
-  // 南墙实木书桌（保留 V1）
+  // 南墙实木书桌（V3.1 微缩至 1.60m，为东墙南段衣柜抽屉留出 33.5cm+ 打开 2/3 净空）
   desk: {
     id: 'desk',
     name: '书桌',
     label: '书桌',
     minX: 0.0,
-    maxX: 1.85,
+    maxX: 1.60,
     minZ: 3.73,
     maxZ: 4.35,
     height: 0.74,
