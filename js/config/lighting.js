@@ -1,5 +1,7 @@
-// V2 Lighting, mood, shadow, environment, and post-processing configuration.
+// V3 Lighting, mood, shadow, environment, and post-processing configuration.
 // All color temperatures are specified in Kelvin (K) and converted via colorTemp.js.
+// V3 additions: shelfLight (3000K display-shelf wall-wash indirect strip) and
+// figureLight (3800K Ra95 high-CRI neutral-warm showcase niche lamp).
 
 export const lightingConfig = {
   transitionDuration: 1.2, // seconds for smooth mood transitions
@@ -136,6 +138,8 @@ export const lightingConfig = {
     deskLamp: 3000,
     chestLamp: 2400,
     tvScreen: 6500,
+    shelfLight: 3000,
+    figureLight: 3800,
     hallwayDay: 5600,
     hallwayNight: 2800,
   },
@@ -148,15 +152,17 @@ export const lightingConfig = {
   },
 
   // Default lamp switch state per mood (V2 §5.4: switching mood resets lamps to mood defaults)
+  // V3: shelfLight added (day false, dusk true, night true)
   moodLampDefaults: {
-    day: { pendant: false, nightLamp: false, deskLamp: false, chestLamp: false },
-    dusk: { pendant: true, nightLamp: false, deskLamp: false, chestLamp: true },
-    night: { pendant: true, nightLamp: true, deskLamp: true, chestLamp: true },
+    day: { pendant: false, nightLamp: false, deskLamp: false, chestLamp: false, shelfLight: false },
+    dusk: { pendant: true, nightLamp: false, deskLamp: false, chestLamp: true, shelfLight: true },
+    night: { pendant: true, nightLamp: true, deskLamp: true, chestLamp: true, shelfLight: true },
   },
 
   // Three mood presets: day / dusk / night
-  // Note: practical.{pendant, nightLamp, deskLamp, chestLamp} are the ON intensities for each mood;
-  // actual emitted intensity is multiplied by each lamp's smooth toggle state (0..1).
+  // Note: practical.{pendant, nightLamp, deskLamp, chestLamp, shelfLight, figureLight} are the ON
+  // intensities for each mood; actual emitted intensity is multiplied by each lamp's smooth toggle
+  // state (0..1). tvScreen is driven by gamingMode (rolling cart 27" display) rather than a toggle.
   moods: {
     day: {
       // Calibrated so large exposed upper cream walls above nageshi (y > 1.95) stay airy & textured without blowing out
@@ -188,6 +194,9 @@ export const lightingConfig = {
         deskLamp: 2.8,
         chestLamp: 0.92,
         tvScreen: 0.0,
+        // V3: display-shelf wall-wash strip & showcase niche lamp are OFF in daylight
+        shelfLight: 0.0,
+        figureLight: 0.0,
         hallway: 0.46,
         hallwayKelvin: 5600,
       },
@@ -219,7 +228,7 @@ export const lightingConfig = {
         kelvin: 3400,
         intensity: 6.3,
         // V2 §5.3: azimuth +14 deg sweeps long golden-hour blind stripes directly across
-        // the west-wall vintage oak ladder shelf, aged cedar crate, rug, floor, and desk
+        // the west-wall walnut ladder shelf, rug, floor, and desk
         elevationDeg: 11.5,
         azimuthDeg: 14,
       },
@@ -233,12 +242,15 @@ export const lightingConfig = {
         intensity: 0.21,
       },
       practical: {
-        // Default dusk: pendant + chestLamp ON; nightLamp/deskLamp ready if manually toggled ON
+        // Default dusk: pendant + chestLamp + shelfLight ON; nightLamp/deskLamp ready if manually toggled ON
         pendant: 1.45,
         nightLamp: 0.65,
         deskLamp: 2.6,
         chestLamp: 0.92,
         tvScreen: 0.14,
+        // V3: 3000K wall-wash strip (distance 2.6, decay 1.8) + 3800K Ra95 showcase niche lamp
+        shelfLight: 1.15,
+        figureLight: 0.95,
         hallway: 0.32,
         hallwayKelvin: 3300,
       },
@@ -282,13 +294,18 @@ export const lightingConfig = {
         intensity: 0.17,
       },
       practical: {
-        // Four balanced warm pools: center (pendant), east (nightLamp), south (deskLamp), west (chestLamp)
+        // Balanced warm pools: center (pendant), east (nightLamp), south (deskLamp), west (chestLamp),
+        // plus V3 display-shelf wall-wash strip and showcase niche lamp
         pendant: 5.8,
         nightLamp: 0.96,
         deskLamp: 5.0,
         // ~1.1x-1.25x of nightLamp (decay 2, distance 2.8): lifts west wall art & ladder shelf warmly
         chestLamp: 1.28,
         tvScreen: 0.55,
+        // V3: 3000K indirect strip (distance 2.6, decay 1.8) washes the west wall & shelf contents
+        shelfLight: 1.85,
+        // V3: 3800K Ra95 niche lamp (distance 1.4, decay 1.6) makes the 3 figures pop crisply
+        figureLight: 1.45,
         hallway: 0.56,
         hallwayKelvin: 2750,
       },
@@ -311,6 +328,13 @@ export const lightingConfig = {
         saturation: 1.05,
       },
     },
+  },
+
+  // V3: per-fixture physical falloff parameters for the new indirect / showcase lights.
+  // Consumed by the lighting rig when creating the PointLights / RectAreaLight proxies.
+  practicalFalloff: {
+    shelfLight: { distance: 2.6, decay: 1.8 },
+    figureLight: { distance: 1.4, decay: 1.6 },
   },
 };
 

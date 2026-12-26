@@ -14,7 +14,7 @@ const MOOD_LABELS = {
   night: '夜晚',
 };
 
-const LAMP_KEYS = ['pendant', 'nightLamp', 'deskLamp', 'chestLamp'];
+const LAMP_KEYS = ['pendant', 'nightLamp', 'deskLamp', 'chestLamp', 'shelfLight'];
 
 function clamp(v, min, max) {
   return v < min ? min : v > max ? max : v;
@@ -26,12 +26,12 @@ function easeInOutCubic(t) {
 
 export function getDefaultLampsForMood(mood) {
   if (mood === 'night') {
-    return { pendant: true, nightLamp: true, deskLamp: true, chestLamp: true };
+    return { pendant: true, nightLamp: true, deskLamp: true, chestLamp: true, shelfLight: true };
   }
   if (mood === 'dusk') {
-    return { pendant: true, nightLamp: false, deskLamp: false, chestLamp: true };
+    return { pendant: true, nightLamp: false, deskLamp: false, chestLamp: true, shelfLight: true };
   }
-  return { pendant: false, nightLamp: false, deskLamp: false, chestLamp: false };
+  return { pendant: false, nightLamp: false, deskLamp: false, chestLamp: false, shelfLight: false };
 }
 
 function formatBlindDrop(drop01) {
@@ -58,6 +58,7 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
   if (!ctx.state.blindMount) ctx.state.blindMount = 'flush';
   if (ctx.state.blindDrop === undefined) ctx.state.blindDrop = 1;
   if (ctx.state.doorAngle === undefined) ctx.state.doorAngle = 35;
+  if (!ctx.state.gamingMode) ctx.state.gamingMode = 'hidden';
   if (!ctx.state.lamps || typeof ctx.state.lamps !== 'object') {
     ctx.state.lamps = getDefaultLampsForMood(ctx.state.mood || 'day');
   }
@@ -90,7 +91,8 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
     const moodTxt = MOOD_LABELS[ctx.state.mood] || '白天';
     const schemeTxt = `方案${ctx.state.wallScheme || 'A'}`;
     const mountTxt = ctx.state.blindMount === 'inset' ? '百叶内嵌' : '百叶齐平';
-    return `${moodTxt} · ${schemeTxt} · ${mountTxt}`;
+    const gamingTxt = ctx.state.gamingMode === 'gaming' ? ' · 游戏模式' : '';
+    return `${moodTxt} · ${schemeTxt} · ${mountTxt}${gamingTxt}`;
   }
 
   // ==================== 1. 顶部栏（2D/3D 切换 + 环绕/漫游切换） ====================
@@ -207,6 +209,15 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
           </div>
           <input type="range" class="ui-range" data-slider="doorAngle" min="0" max="85" step="1" value="${initDoorDeg}" aria-label="房门开合" />
         </div>
+
+        <!-- 游戏推车（隐藏移动游戏推车） -->
+        <div class="ui-sub-row">
+          <div class="ui-sec-head"><span>游戏推车</span></div>
+          <div class="ui-grid-2" data-group="gamingMode">
+            <button type="button" class="ui-opt-btn" data-val="hidden">收纳隐身</button>
+            <button type="button" class="ui-opt-btn" data-val="gaming">拉出开玩</button>
+          </div>
+        </div>
       </div>
 
       <!-- 4. 灯光 -->
@@ -228,6 +239,7 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
             <button type="button" class="ui-lamp-pill" data-lamp="nightLamp">床头灯</button>
             <button type="button" class="ui-lamp-pill" data-lamp="deskLamp">书桌灯</button>
             <button type="button" class="ui-lamp-pill" data-lamp="chestLamp">斗柜灯</button>
+            <button type="button" class="ui-lamp-pill" data-lamp="shelfLight">展架灯</button>
           </div>
         </div>
       </div>
@@ -408,6 +420,7 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
     syncActiveButtons(panel.querySelector('[data-group="mood"]'), '.ui-opt-btn', ctx.state.mood);
     syncActiveButtons(panel.querySelector('[data-group="wallScheme"]'), '.ui-opt-btn', ctx.state.wallScheme);
     syncActiveButtons(panel.querySelector('[data-group="blindMount"]'), '.ui-opt-btn', ctx.state.blindMount || 'flush');
+    syncActiveButtons(panel.querySelector('[data-group="gamingMode"]'), '.ui-opt-btn', ctx.state.gamingMode || 'hidden');
     syncActiveButtons(panel.querySelector('[data-group="quality"]'), '.ui-opt-btn', ctx.quality);
     syncActiveButtons(panel.querySelector('[data-group="bedding"]'), '.ui-swatch-btn', activeBedding);
     syncActiveButtons(panel.querySelector('[data-group="cabinet"]'), '.ui-swatch-btn', activeCabinet);
@@ -549,6 +562,12 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
         ctx.emit('wallScheme', val);
       } else if (group === 'blindMount') {
         ctx.emit('blindMount', val);
+      } else if (group === 'gamingMode') {
+        ctx.state.gamingMode = val === 'gaming' ? 'gaming' : 'hidden';
+        ctx.emit('gamingMode', ctx.state.gamingMode);
+        if (showToast) {
+          showToast(ctx.state.gamingMode === 'gaming' ? '游戏推车已拉出，开玩！' : '游戏推车已收纳隐身');
+        }
       } else if (group === 'quality') {
         ctx.emit('quality', val);
         if (showToast) showToast(`画质已切换为：${optBtn.textContent.trim()}`);
@@ -584,7 +603,7 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
       return;
     }
 
-    // 3) 4 颗灯具胶囊开关
+    // 3) 5 颗灯具胶囊开关
     const lampBtn = e.target.closest('[data-lamp]');
     if (lampBtn) {
       const id = lampBtn.getAttribute('data-lamp');
@@ -683,6 +702,10 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
   ctx.on('blindDrop', syncDropControls);
   ctx.on('blindTilt', syncAllUI);
   ctx.on('doorAngle', syncDoorControls);
+  ctx.on('gamingMode', (val) => {
+    ctx.state.gamingMode = val === 'gaming' ? 'gaming' : 'hidden';
+    syncAllUI();
+  });
   ctx.on('lampToggle', syncLampPills);
   ctx.on('lightIntensity', syncAllUI);
   ctx.on('quality', syncAllUI);
@@ -711,7 +734,7 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
 
   function snapshotLampsSig() {
     const l = ctx.state.lamps || {};
-    return `${l.pendant ? 1 : 0}${l.nightLamp ? 1 : 0}${l.deskLamp ? 1 : 0}${l.chestLamp ? 1 : 0}`;
+    return `${l.pendant ? 1 : 0}${l.nightLamp ? 1 : 0}${l.deskLamp ? 1 : 0}${l.chestLamp ? 1 : 0}${l.shelfLight ? 1 : 0}`;
   }
 
   const watched = {
@@ -721,6 +744,7 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
     blindDrop: ctx.state.blindDrop,
     blindTilt: ctx.state.blindTilt,
     doorAngle: ctx.state.doorAngle,
+    gamingMode: ctx.state.gamingMode,
     lampsSig: snapshotLampsSig(),
     lightIntensity: ctx.state.lightIntensity,
     quality: ctx.quality,
@@ -743,6 +767,7 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
       floorplanChanged ||
       watched.blindDrop !== ctx.state.blindDrop ||
       watched.blindTilt !== ctx.state.blindTilt ||
+      watched.gamingMode !== ctx.state.gamingMode ||
       watched.lampsSig !== curLampsSig ||
       watched.lightIntensity !== ctx.state.lightIntensity ||
       watched.quality !== ctx.quality ||
@@ -761,6 +786,7 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
       watched.blindDrop = ctx.state.blindDrop;
       watched.blindTilt = ctx.state.blindTilt;
       watched.doorAngle = ctx.state.doorAngle;
+      watched.gamingMode = ctx.state.gamingMode;
       watched.lampsSig = snapshotLampsSig();
       watched.lightIntensity = ctx.state.lightIntensity;
       watched.quality = ctx.quality;

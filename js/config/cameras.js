@@ -1,6 +1,8 @@
 /**
- * 预设机位与视角配置 V2（单位：米；原点 = 房间内墙西北角地面，+x 东，+z 南，+y 上）
- * 包含 5 个主预设机位 + 2D 平面图与 V2 终审各家具专属聚焦机位（西墙三件套、和洋衣柜及柜顶堆叠等）。
+ * 预设机位与视角配置 V3（单位：米；原点 = 房间内墙西北角地面，+x 东，+z 南，+y 上）
+ * 包含 5 个主预设机位 + 2D 平面图与 V3 终审各家具专属聚焦机位
+ * （西墙胡桃木矮边柜 + 黑铁高展示架玻璃手办格、和洋衣柜及柜顶堆叠、
+ *   门后次净衣外套区 + 推车隐藏车库、拉出后的 27" 游戏推车与懒人沙发等）。
  */
 
 export const CAMERAS = {
@@ -44,9 +46,10 @@ export const CAMERAS = {
     },
     {
       id: 'bedTv',
-      name: '床上看电视',
-      position: [2.28, 1.06, 0.84],
-      target: [0.16, 0.86, 0.74],
+      name: '休闲游戏角',
+      // V3：可同时看到 1.35m 高脚床、西墙竖版大海报、懒人沙发与拉出后的 27" 推车
+      position: [2.35, 1.25, 2.30],
+      target: [0.72, 0.92, 1.45],
     },
     {
       id: 'desk',
@@ -83,36 +86,36 @@ export const CAMERAS = {
     },
     bedTv: {
       presetId: 'bedTv',
-      position: [2.28, 1.06, 0.84],
-      target: [0.16, 0.86, 0.74],
+      position: [2.35, 1.25, 2.30],
+      target: [0.72, 0.92, 1.45],
     },
     tv: {
       presetId: 'bedTv',
-      position: [2.28, 1.06, 0.84],
-      target: [0.16, 0.86, 0.74],
+      position: [2.35, 1.25, 2.30],
+      target: [0.72, 0.92, 1.45],
     },
     tvUnit: {
       presetId: 'bedTv',
-      position: [2.28, 1.06, 0.84],
-      target: [0.16, 0.86, 0.74],
+      position: [2.35, 1.25, 2.30],
+      target: [0.72, 0.92, 1.45],
     },
-    // 西墙三件套全景特写（斗柜 + 梯形细柱层架 + 木箱堆叠，对应 V2 §9 #8）
+    // 西墙胡桃木矮边柜 + 黑铁高展示架玻璃手办格全景特写
     westWall: {
       presetId: null,
-      position: [2.24, 1.26, 2.56],
-      target: [0.20, 1.02, 2.56],
+      position: [2.05, 1.22, 2.25],
+      target: [0.18, 1.02, 2.32],
     },
     ladderShelf: {
       presetId: null,
-      position: [2.24, 1.26, 2.56],
-      target: [0.20, 1.02, 2.56],
+      position: [2.05, 1.22, 2.25],
+      target: [0.18, 1.02, 2.32],
     },
     bookshelf: {
       presetId: null,
-      position: [2.24, 1.26, 2.56],
-      target: [0.20, 1.02, 2.56],
+      position: [2.05, 1.22, 2.25],
+      target: [0.18, 1.02, 2.32],
     },
-    // 中古斗柜 + 斗柜台灯 + 错位画框特写
+    // 胡桃木推拉栅格门矮边柜 + 褶皱燕麦布罩黄铜台灯 + 错位画框特写
     chest: {
       presetId: null,
       position: [1.88, 1.22, 2.04],
@@ -128,7 +131,7 @@ export const CAMERAS = {
       position: [1.88, 1.22, 2.04],
       target: [0.20, 1.06, 1.76],
     },
-    // 旧杉木果箱 + 藤盖筐 + 木壳收音机 + 藍染挂布特写
+    // 旧杉木果箱 + 藤盖筐 + 木壳收音机 + 藍染挂布特写（V3 已删除 crateStack，仅保留别名兼容）
     crates: {
       presetId: null,
       position: [1.76, 1.16, 3.16],
@@ -170,7 +173,7 @@ export const CAMERAS = {
       position: [0.86, 1.42, 2.56],
       target: [2.46, 1.28, 3.69],
     },
-    // 衣柜顶部堆叠特写（对应 V2 §9 #7）
+    // 衣柜顶部堆叠特写
     wardrobeTop: {
       presetId: null,
       position: [1.24, 1.86, 2.82],
@@ -215,6 +218,55 @@ export const CAMERAS = {
       presetId: 'overview',
       position: [2.88, 5.15, 5.15],
       target: [1.385, 0.75, 2.05],
+    },
+    // V3 新增：坐懒人沙发看拉出的 27" 游戏推车特写
+    gaming: {
+      presetId: null,
+      position: [1.88, 1.06, 2.66],
+      target: [0.82, 0.92, 1.72],
+    },
+    gamingCart: {
+      presetId: null,
+      position: [1.88, 1.06, 2.66],
+      target: [0.82, 0.92, 1.72],
+    },
+    beanbag: {
+      presetId: null,
+      position: [1.88, 1.06, 2.66],
+      target: [0.82, 0.92, 1.72],
+    },
+    // V3 新增：东墙门后次净衣外套区 + 推车隐藏车库（布帘）
+    coatDock: {
+      presetId: null,
+      position: [1.05, 1.15, 2.95],
+      target: [2.48, 0.95, 3.45],
+    },
+    coatArea: {
+      presetId: null,
+      position: [1.05, 1.15, 2.95],
+      target: [2.48, 0.95, 3.45],
+    },
+    cartDock: {
+      presetId: null,
+      position: [1.05, 1.15, 2.95],
+      target: [2.48, 0.95, 3.45],
+    },
+    // V3 新增：西墙竖版胡桃木框日系大海报
+    poster: {
+      presetId: null,
+      position: [1.62, 1.28, 0.72],
+      target: [0.02, 1.27, 0.72],
+    },
+    // V3 新增：黑铁高展示架中层玻璃手办展示龛特写
+    figureShelf: {
+      presetId: null,
+      position: [1.42, 1.18, 2.78],
+      target: [0.20, 1.03, 2.78],
+    },
+    figures: {
+      presetId: null,
+      position: [1.42, 1.18, 2.78],
+      target: [0.20, 1.03, 2.78],
     },
   },
 };

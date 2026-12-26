@@ -115,12 +115,14 @@ export function createContext({ renderer, scene, camera, canvas, quality, isMobi
     blindDrop: 1,
     blindTilt: 35,
     doorAngle: 35,
+    gamingMode: 'hidden',
     lightIntensity: 1.0,
     lamps: {
       pendant: false,
       nightLamp: false,
       deskLamp: false,
       chestLamp: false,
+      shelfLight: false,
     },
   };
 
@@ -281,6 +283,8 @@ export function createContext({ renderer, scene, camera, canvas, quality, isMobi
           ctx.state.doorAngle = clamped;
           data = clamped;
         }
+      } else if (evt === 'gamingMode' && (data === 'hidden' || data === 'gaming')) {
+        ctx.state.gamingMode = data;
       } else if (evt === 'lampToggle' && data && typeof data.id === 'string') {
         if (data.id in ctx.state.lamps) {
           ctx.state.lamps[data.id] = Boolean(data.on);

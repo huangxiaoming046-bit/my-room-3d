@@ -1,5 +1,7 @@
-// V2 Lighting, atmosphere, environment bounce, and post-processing coordinator.
+// V3 Lighting, atmosphere, environment bounce, and post-processing coordinator.
 // Exports createLighting(ctx) -> { setMood(name, instant), update(dt), render(dt), setSize(w, h), setQuality(q), refreshEnv(), dispose() }
+// V3 additions: shelfLight (5th independent lamp switch) and gamingMode event
+// (rolling cart + beanbag sofa 0.9s animation -> delayed environment recapture).
 
 import { lightingConfig } from '../config/lighting.js';
 import { lerpKelvin } from './colorTemp.js';
@@ -8,7 +10,7 @@ import { createEnvCapture } from './env.js';
 import { createLightRig } from './lights.js';
 import { createPostPipeline } from '../render/post.js';
 
-const LAMP_IDS = ['pendant', 'nightLamp', 'deskLamp', 'chestLamp'];
+const LAMP_IDS = ['pendant', 'nightLamp', 'deskLamp', 'chestLamp', 'shelfLight'];
 
 function easeInOutCubic(t) {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -37,6 +39,8 @@ function cloneMoodSnapshot(THREE, preset) {
     deskLampIntensity: preset.practical.deskLamp,
     chestLampIntensity: preset.practical.chestLamp,
     tvScreenIntensity: preset.practical.tvScreen,
+    shelfLightIntensity: preset.practical.shelfLight ?? 0.0,
+    figureLightIntensity: preset.practical.figureLight ?? 0.0,
     hallwayIntensity: preset.practical.hallway,
     hallwayKelvin: preset.practical.hallwayKelvin,
     sky: {
@@ -78,6 +82,8 @@ function copySnapshot(dst, src) {
   dst.deskLampIntensity = src.deskLampIntensity;
   dst.chestLampIntensity = src.chestLampIntensity;
   dst.tvScreenIntensity = src.tvScreenIntensity;
+  dst.shelfLightIntensity = src.shelfLightIntensity;
+  dst.figureLightIntensity = src.figureLightIntensity;
   dst.hallwayIntensity = src.hallwayIntensity;
   dst.hallwayKelvin = src.hallwayKelvin;
 
@@ -120,6 +126,8 @@ function blendSnapshots(out, a, b, t) {
   out.deskLampIntensity = lerp(a.deskLampIntensity, b.deskLampIntensity, t);
   out.chestLampIntensity = lerp(a.chestLampIntensity, b.chestLampIntensity, t);
   out.tvScreenIntensity = lerp(a.tvScreenIntensity, b.tvScreenIntensity, t);
+  out.shelfLightIntensity = lerp(a.shelfLightIntensity, b.shelfLightIntensity, t);
+  out.figureLightIntensity = lerp(a.figureLightIntensity, b.figureLightIntensity, t);
   out.hallwayIntensity = lerp(a.hallwayIntensity, b.hallwayIntensity, t);
   out.hallwayKelvin = lerpKelvin(a.hallwayKelvin, b.hallwayKelvin, t);
 
@@ -153,6 +161,7 @@ function getEmissiveLevel(entry, moodName) {
 
 /**
  * Determine which switchable lamp (if any) owns a registered emissive entry.
+ * V3: shelfLight (display-shelf LED strip) added.
  */
 function resolveEmissiveLampId(entry) {
   const n = String(entry?.name || '').toLowerCase();
@@ -161,6 +170,7 @@ function resolveEmissiveLampId(entry) {
   if (n.includes('nightlamp') || n.includes('night_lamp') || n.includes('mushroom')) return 'nightLamp';
   if (n.includes('desklamp') || n.includes('desk_lamp') || n.includes('lightbar') || n.includes('monitor_bar')) return 'deskLamp';
   if (n.includes('chestlamp') || n.includes('chest_lamp') || n.includes('chest_shade') || n.includes('chest_bulb')) return 'chestLamp';
+  if (n.includes('shelflight') || n.includes('shelf_light') || n.includes('shelf_led') || n.includes('shelf_strip')) return 'shelfLight';
   return null;
 }
 
@@ -524,6 +534,14 @@ export function createLighting(ctx) {
     unsubs.push(
       ctx.on('blindTilt', () => {
         env.scheduleCapture(debounceSec, true);
+      })
+    );
+
+    // V3: gamingMode toggles the rolling 27" cart + beanbag sofa (0.9s smoothstep).
+    // Recapture environment bounce once the animation has settled.
+    unsubs.push(
+      ctx.on('gamingMode', () => {
+        env.scheduleCapture(950, true);
       })
     );
   }

@@ -9,10 +9,16 @@ import {
 } from './cloth.js';
 
 /**
- * Builds the bed: teak-brown frame + chrome U-shaped tubular legs, rounded mattress
- * with striped fitted sheet, hero draped olive-green duvet with head fold-back,
- * two plump striped sleeping pillows, fringed cream throw blanket, and navy/honey
- * accent pillows along the bay window side.
+ * V3 Bed — 1.35m × 2.0m high-leg slatted bed.
+ * Reads all dimensions from cfg (minX=0.72, maxX=2.75, minZ=0.02, maxZ=1.37).
+ * - Teak-brown rounded frame + chrome U-shaped tubular legs (20cm clearance)
+ * - Recessed slats + center support rail
+ * - Rounded mattress with striped fitted sheet
+ * - Hero draped olive-green duvet with head fold-back
+ * - Two striped sleeping pillows
+ * - Zero-clip cream striped fringed throw blanket
+ * - Navy / honey plush accent pillows (north edge strictly z >= 0.04)
+ * - Two flat under-bed storage boxes (rattan / oat linen) in y 0.005..0.175 zone
  */
 export function buildBed(ctx, cfg) {
   const group = new THREE.Group();
@@ -23,6 +29,11 @@ export function buildBed(ctx, cfg) {
   const frameMidY = (frameBottomY + frameTopY) * 0.5;
   const railT = 0.032;
 
+  const lenX = maxX - minX;
+  const lenZ = maxZ - minZ;
+  const midX = (minX + maxX) * 0.5;
+  const midZ = (minZ + maxZ) * 0.5;
+
   // --- 1. Teak Brown Bed Frame (merged into 1 draw call) ---
   const woodParts = [];
   const addWoodPart = (w, h, d, x, y, z, grain, offset = [0, 0]) => {
@@ -31,11 +42,6 @@ export function buildBed(ctx, cfg) {
     g.translate(x, y, z);
     woodParts.push(g);
   };
-
-  const lenX = maxX - minX;
-  const lenZ = maxZ - minZ;
-  const midX = (minX + maxX) * 0.5;
-  const midZ = (minZ + maxZ) * 0.5;
 
   // North & South long rails
   addWoodPart(lenX, frameH, railT, midX, frameMidY, minZ + railT * 0.5, 'x', [0, 0]);
@@ -59,14 +65,13 @@ export function buildBed(ctx, cfg) {
   frameMesh.name = 'bed_frame';
   group.add(frameMesh);
 
-  // --- 2. Chrome U-Shaped Tubular Legs (reference 1.png & 7.png) ---
+  // --- 2. Chrome U-Shaped Tubular Legs ---
   const chromeParts = [];
   const padParts = [];
   const tubeR = 0.0135;
   const legYTop = frameBottomY + 0.012;
   const legYBot = tubeR + 0.004; // rests cleanly on thin rubber pad touching y=0
 
-  // Four corner U-shaped bent chrome tubes running inward along Z (matching 7.png)
   const cornerSpecs = [
     { x: minX + 0.055, outerZ: maxZ - 0.008, innerZ: maxZ - 0.125 }, // SW (foot-south)
     { x: minX + 0.055, outerZ: minZ + 0.008, innerZ: minZ + 0.125 }, // NW (foot-north)
@@ -80,7 +85,6 @@ export function buildBed(ctx, cfg) {
     const zIn = c.innerZ;
     const curveR = 0.042;
     const pts = [
-      // Outer vertical post wrapping slightly up the outside corner of wood rail (ref 7.png)
       new THREE.Vector3(c.x, frameTopY - 0.006, zOut + -dir * 0.008),
       new THREE.Vector3(c.x, frameBottomY + 0.01, zOut + -dir * 0.008),
       new THREE.Vector3(c.x, legYBot + curveR, zOut),
@@ -95,12 +99,10 @@ export function buildBed(ctx, cfg) {
     const tubeGeo = new THREE.TubeGeometry(curve, 28, tubeR, 12, false);
     chromeParts.push(tubeGeo);
 
-    // Subtle top cap where outer chrome post finishes at frame rail top
     const cap = new THREE.SphereGeometry(tubeR, 10, 8);
     cap.translate(c.x, frameTopY - 0.006, zOut + -dir * 0.008);
     chromeParts.push(cap);
 
-    // Small matte-black rubber glides under each U-leg
     const pad = new THREE.CylinderGeometry(0.014, 0.015, 0.005, 10);
     pad.translate(c.x, 0.0025, (zOut + zIn) * 0.5);
     padParts.push(pad);
@@ -127,7 +129,6 @@ export function buildBed(ctx, cfg) {
   const mCz = (mattress.minZ + mattress.maxZ) * 0.5;
 
   const mattGeo = new RoundedBoxGeometry(mLen, mH, mWid, 8, 0.042);
-  // Add subtle natural fitted-sheet softness & slight side tension wrinkles
   const mPos = mattGeo.attributes.position;
   for (let i = 0; i < mPos.count; i++) {
     let x = mPos.getX(i);
@@ -138,13 +139,11 @@ export function buildBed(ctx, cfg) {
     const nz = z / (mWid * 0.5);
     const ny = y / (mH * 0.5);
 
-    // Gentle cushion crown on top surface
     if (ny > 0.3) {
       const crown = (1 - nx * nx * 0.65) * (1 - nz * nz * 0.65);
       const sheetRipple = fbm2(x * 3.2 + 0.5, z * 3.2 - 0.7, 3) * 0.005;
       y += crown * 0.008 + sheetRipple * Math.max(0, ny);
     }
-    // Subtle fitted-sheet tension crease near corners & sides
     const edgeRipple = fbm2(x * 5.0 + y * 8.0, z * 5.0 - y * 6.0, 2) * 0.003;
     if (Math.abs(nz) > 0.88) z += Math.sign(nz) * edgeRipple;
     if (Math.abs(nx) > 0.88) x += Math.sign(nx) * edgeRipple;
@@ -152,7 +151,6 @@ export function buildBed(ctx, cfg) {
     mPos.setXYZ(i, x, y, z);
   }
   mattGeo.computeVertexNormals();
-  // Stripes run lengthwise along the bed (X axis), matching 1.png
   ctx.uv(mattGeo, { grain: 'x', scale: 1.0 });
   mattGeo.translate(mCx, mCy, mCz);
 
@@ -178,7 +176,6 @@ export function buildBed(ctx, cfg) {
       bottomRatio: 0.36,
       uvScale: 1.05,
     });
-    // Tilt slightly against the east wall (head) with slight natural asymmetry
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion().setFromEuler(
       new THREE.Euler(0, p.rotY, p.tiltZ, 'YXZ')
@@ -219,13 +216,78 @@ export function buildBed(ctx, cfg) {
     });
     const mesh = new THREE.Mesh(ag, ctx.mat(ap.mat));
     mesh.name = `bed_accent_pillow_${idx}`;
-    // Prop casually one slightly behind the other, leaning softly back toward the bay window
     mesh.rotation.order = 'YXZ';
     mesh.rotation.y = ap.rotY;
     mesh.rotation.x = Math.PI * 0.5 + ap.tiltX;
-    mesh.position.set(ap.x, mattress.topY + ap.d * 0.39 + 0.022, ap.z);
+    // Clamp north edge strictly z >= 0.04 so cushions never clip flush blinds
+    const halfD = ap.d * 0.5;
+    const zClamped = Math.max(ap.z, 0.04 + halfD * 0.55);
+    mesh.position.set(ap.x, mattress.topY + ap.d * 0.39 + 0.022, zClamped);
     group.add(mesh);
   });
+
+  // --- 8. Under-Bed Flat Storage Boxes (y 0.005..0.175, inset 6cm from bed edge) ---
+  const boxes = cfg.underBedBoxes || [];
+  if (boxes.length) {
+    const inset = 0.06;
+    const boxBodyParts = [];
+    const boxHandleParts = [];
+    const boxLidParts = [];
+
+    boxes.forEach((b, idx) => {
+      const bx0 = Math.max(b.minX, minX + inset);
+      const bx1 = Math.min(b.maxX, maxX - inset);
+      const bz0 = Math.max(b.minZ, minZ + inset);
+      const bz1 = Math.min(b.maxZ, maxZ - inset);
+      const bw = bx1 - bx0;
+      const bd = bz1 - bz0;
+      const bh = b.height;
+      const bcx = (bx0 + bx1) * 0.5;
+      const bcz = (bz0 + bz1) * 0.5;
+      const baseY = 0.005;
+      const bodyH = bh - 0.018;
+
+      // Body (rounded box, slightly tapered look via small radius)
+      const body = new RoundedBoxGeometry(bw, bodyH, bd, 3, 0.012);
+      ctx.uv(body, { grain: 'x', scale: 1.4, offset: [idx * 0.3, 0] });
+      body.translate(bcx, baseY + bodyH * 0.5, bcz);
+      boxBodyParts.push(body);
+
+      // Lid (slightly overhanging, thin)
+      const lid = new RoundedBoxGeometry(bw + 0.012, 0.018, bd + 0.012, 2, 0.006);
+      ctx.uv(lid, { grain: 'x', scale: 1.4, offset: [idx * 0.3 + 0.1, 0.1] });
+      lid.translate(bcx, baseY + bodyH + 0.009, bcz);
+      boxLidParts.push(lid);
+
+      // Two woven fabric pull handles on the south-facing long side
+      const handleY = baseY + bodyH * 0.62;
+      const handleZ = bz1 + 0.004;
+      for (const sx of [-1, 1]) {
+        const hx = bcx + sx * bw * 0.26;
+        const strap = new RoundedBoxGeometry(0.055, 0.022, 0.010, 2, 0.004);
+        strap.translate(hx, handleY, handleZ);
+        boxHandleParts.push(strap);
+      }
+    });
+
+    const bodyGeo = safeMerge(boxBodyParts);
+    for (const g of boxBodyParts) g.dispose();
+    const bodyMesh = new THREE.Mesh(bodyGeo, ctx.mat(boxes[0].mat || 'rattan_weave'));
+    bodyMesh.name = 'bed_underbox_bodies';
+    group.add(bodyMesh);
+
+    const lidGeo = safeMerge(boxLidParts);
+    for (const g of boxLidParts) g.dispose();
+    const lidMesh = new THREE.Mesh(lidGeo, ctx.mat(boxes[0].mat || 'rattan_weave'));
+    lidMesh.name = 'bed_underbox_lids';
+    group.add(lidMesh);
+
+    const handleGeo = safeMerge(boxHandleParts);
+    for (const g of boxHandleParts) g.dispose();
+    const handleMesh = new THREE.Mesh(handleGeo, ctx.mat('fabric_linen_oat'));
+    handleMesh.name = 'bed_underbox_handles';
+    group.add(handleMesh);
+  }
 
   // Register collider & 3D label
   ctx.addCollider({
@@ -237,7 +299,7 @@ export function buildBed(ctx, cfg) {
   });
   ctx.addLabel({
     id: 'bed',
-    text: cfg.label || '床 1.5×2.0',
+    text: cfg.label || '床 1.35×2.0',
     position: [midX, 0.96, midZ],
   });
 

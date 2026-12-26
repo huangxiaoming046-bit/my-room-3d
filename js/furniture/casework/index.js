@@ -1,5 +1,6 @@
-// 木作柜体与书桌区总入口 V2：导出 buildCasework(ctx) -> THREE.Group
-// 已整体移除西墙通顶白书架（bookshelf）及 shelfPuck_*，改为 V2 昭和日杂错落成品组合与 1.80m 和洋衣柜
+// 木作柜体与书桌区总入口 V3：导出 buildCasework(ctx) -> THREE.Group
+// V3 生活化男大日杂：胡桃矮边柜 + 黑铁背光展示架（含手办龛）+ 书桌区 + 次净衣/和洋衣柜 + 床头柜
+// 动态对象（gaming_rolling_cart / wardrobe_dock_curtain / shelf_led_strip / figure_led_strip / anime_figure_group）排除出静态合批
 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { caseworkConfig } from '../../config/casework.js';
@@ -8,6 +9,26 @@ import { buildTvUnit } from './tvUnit.js';
 import { buildVintageChest, buildLadderShelf, buildCrateStack } from './westWallVintage.js';
 import { buildDeskArea } from './deskArea.js';
 import { buildWardrobe, buildNightstand } from './closetAndNightstand.js';
+
+// 需要排除出静态合批的节点名（动态移动 / 滑动 / 独立发光 / 彩色手办）
+const SKIP_MERGE_NAMES = new Set([
+  'gaming_rolling_cart',
+  'wardrobe_dock_curtain',
+  'shelf_led_strip',
+  'figure_led_strip',
+  'anime_figure_group',
+]);
+
+// 判断节点或其任意祖先是否应跳过合批
+function shouldSkipMerge(obj) {
+  let cur = obj;
+  while (cur) {
+    if (cur.name && SKIP_MERGE_NAMES.has(cur.name)) return true;
+    if (cur.userData && cur.userData.skipMerge === true) return true;
+    cur = cur.parent;
+  }
+  return false;
+}
 
 // 跨子家具按共享材质二次合批静态网格，大幅压缩 draw calls（保持子 Group 结构、发光体、贴图平面与阴影属性不变）
 function mergeStaticByMaterial(THREE, root) {
@@ -19,7 +40,9 @@ function mergeStaticByMaterial(THREE, root) {
     if (!obj.isMesh || obj.isInstancedMesh) return;
     const mat = obj.material;
     if (!mat || Array.isArray(mat) || !mat.isMaterial) return;
-    // 跳过独立发光体、文字印章贴图平面；玻璃按透明桶分开合并同样安全（保持 castShadow=false）
+
+    // 动态节点 / 独立发光体 / 文字印章贴图平面 / 玻璃桶：跳过合批
+    if (shouldSkipMerge(obj)) return;
     if (
       obj.name === 'tv43_screen' ||
       obj.name === 'desk_lamp_strip' ||
@@ -98,33 +121,34 @@ export function buildCasework(ctx) {
     ctx.config.casework = caseworkConfig;
   }
 
-  // 全局书本收集器（斗柜 + 梯形层架 + 木箱 + 书桌 + 电视柜 + 床头柜合批为 2 个 InstancedMesh）
+  // 全局书本收集器（矮边柜 + 展示架 + 书桌 + 床头柜合批为 InstancedMesh）
   const bookCollector = new BookCollector(ctx);
 
-  // 1. 西墙北段：电视矮柜 + 43 寸电视 + 透明音箱/主机/手柄（保留 V1）
+  // 1. 可移动 27 寸带轮实木游戏支架推车（默认藏于东墙衣柜暗格，监听 gamingMode 滑出）
   root.add(buildTvUnit(ctx, caseworkConfig, bookCollector));
 
-  // 2. 西墙中段：V2 三件高低错落日式成品家具（长押以下生活，长押以上留白）
+  // 2. 西墙中段：胡桃木推拉栅格门矮边柜 + 同木色黑铁细框背光高展示架（含手办龛）
   root.add(buildVintageChest(ctx, caseworkConfig, bookCollector));
   root.add(buildLadderShelf(ctx, caseworkConfig, bookCollector));
+  // 3. 旧木箱堆叠已删除（保留空 Group 导出以防旧引用报错），z 3.28..3.73 留出书桌椅活动净空
   root.add(buildCrateStack(ctx, caseworkConfig, bookCollector));
 
-  // 3. 南墙：实木书桌 + 桌面外设 + 墙面洞洞板/层板/万年历/黑框画 + 镀铬扶手椅（保留 V1）
+  // 4. 南墙：实木书桌 + 桌面外设 + 墙面洞洞板/层板/万年历/黑框画 + 镀铬扶手椅
   root.add(buildDeskArea(ctx, caseworkConfig, bookCollector));
 
-  // 4. 东墙南段：V2 1.80m 和洋折衷衣柜（下 2 抽屉 + 上 2 扇和纸襖，南扇半开露内）
+  // 5. 东墙南段：次净衣外套区 + 布帘推车车库 + 1.80m 和洋折衷衣柜
   root.add(buildWardrobe(ctx, caseworkConfig));
 
-  // 5. 东墙床南侧：床头柜（保留 V1）
+  // 6. 东墙床南侧：床头柜（随 1.35m 床北移）
   root.add(buildNightstand(ctx, caseworkConfig, bookCollector));
 
   // 提交全部实例化书本
   bookCollector.commit(root);
 
-  // 跨家具二次合批同材质静态网格（保持透明玻璃/发光体/印章贴图平面独立）
+  // 跨家具二次合批同材质静态网格（动态推车/布帘/灯条/手办/透明玻璃/印章贴图平面保持独立）
   mergeStaticByMaterial(THREE, root);
 
-  // 登记 2D 碰撞盒（已删除 bookshelf，新增斗柜 / 梯形层架 / 木箱，更新衣柜）
+  // 登记 2D 碰撞盒（矮边柜 / 展示架 / 书桌 / 衣柜 / 床头柜）
   if (typeof ctx.addCollider === 'function') {
     for (const item of caseworkConfig.items) {
       if (!item.collider) continue;
@@ -142,39 +166,29 @@ export function buildCasework(ctx) {
   if (typeof ctx.addLabel === 'function') {
     const labels = [
       {
-        id: 'tvUnit',
-        text: '电视矮柜 · 43" TV',
-        position: [0.22, 1.62, 0.72],
-      },
-      {
         id: 'chest',
-        text: '中古斗柜',
-        position: [0.36, 1.12, 1.83],
+        text: '胡桃矮边柜',
+        position: [0.36, 1.12, 1.80],
       },
       {
         id: 'ladderShelf',
-        text: '梯形细柱层架',
-        position: [0.36, 1.82, 2.62],
-      },
-      {
-        id: 'crateStack',
-        text: '木箱 · 真空管收音机',
-        position: [0.36, 0.88, 3.36],
+        text: '黑铁展示架 · 手办格',
+        position: [0.36, 1.82, 2.79],
       },
       {
         id: 'desk',
-        text: '实木书桌区',
+        text: '书桌区',
         position: [0.92, 1.38, 4.02],
       },
       {
         id: 'wardrobe',
-        text: '和洋折衷衣柜',
+        text: '次净衣 · 和洋衣柜',
         position: [2.12, 1.52, 3.69],
       },
       {
         id: 'nightstand',
         text: '床头柜',
-        position: [2.52, 0.68, 1.82],
+        position: [2.52, 0.68, 1.64],
       },
     ];
     for (const lb of labels) {

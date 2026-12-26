@@ -1,48 +1,53 @@
 /**
- * Softgoods configuration — V2 coordinates strictly follow 设计方案.md & 设计方案-v2.md.
+ * Softgoods configuration — V3 coordinates strictly follow 设计方案.md & 设计方案-v3.md.
  * Units: meters. Origin = NW corner floor (x: East 0..2.77, z: South 0..4.35, y: Up 0..2.75).
  */
 export const SOFT = {
   bed: {
     id: 'bed',
-    label: '床 1.5×2.0',
+    label: '床 1.35×2.0',
     cameraId: 'bedTv',
     colorKey: 'fabric_olive',
-    // Hard constraint: x 0.69->2.75 (2.06m), z 0.02->1.58 (1.56m)
-    minX: 0.69,
+    // V3 hard constraint: x 0.72->2.75 (2.03m), z 0.02->1.37 (1.35m) high-leg slatted bed
+    minX: 0.72,
     maxX: 2.75,
     minZ: 0.02,
-    maxZ: 1.58,
-    width: 2.06,
-    depth: 1.56,
+    maxZ: 1.37,
+    width: 2.03,
+    depth: 1.35,
     frameBottomY: 0.20,
     frameTopY: 0.31,
     mattress: {
-      minX: 0.72,
+      minX: 0.74,
       maxX: 2.72,
-      minZ: 0.05,
-      maxZ: 1.55,
-      length: 2.00,
-      width: 1.50,
+      minZ: 0.04,
+      maxZ: 1.35,
+      length: 1.98,
+      width: 1.31,
       height: 0.22,
       bottomY: 0.26,
       topY: 0.48,
     },
     duvet: {
       headX: 2.02,
-      footX: 0.72,
-      northZ: 0.05,
-      southZ: 1.55,
+      footX: 0.74,
+      northZ: 0.04,
+      southZ: 1.35,
       thickness: 0.032,
     },
     pillows: [
-      { x: 2.43, z: 0.46, w: 0.42, d: 0.60, h: 0.155, rotY: 0.06, tiltZ: 0.20 },
-      { x: 2.42, z: 1.12, w: 0.42, d: 0.60, h: 0.155, rotY: -0.05, tiltZ: 0.18 },
+      { x: 2.43, z: 0.38, w: 0.42, d: 0.60, h: 0.155, rotY: 0.06, tiltZ: 0.20 },
+      { x: 2.42, z: 0.98, w: 0.42, d: 0.60, h: 0.155, rotY: -0.05, tiltZ: 0.18 },
     ],
-    // V2 §5.1: north-most point strictly z >= +0.03 so cushions never clip flush blinds at z=-0.0155
+    // V3: north-most point strictly z >= +0.04 so cushions never clip flush blinds at z=-0.0155
     accentPillows: [
-      { x: 1.28, z: 0.23, w: 0.43, d: 0.41, h: 0.175, mat: 'fabric_navy', rotY: 0.22, tiltX: -0.42 },
-      { x: 1.56, z: 0.36, w: 0.38, d: 0.35, h: 0.160, mat: 'fabric_honey', rotY: -0.34, tiltX: -0.52 },
+      { x: 1.28, z: 0.22, w: 0.43, d: 0.41, h: 0.175, mat: 'fabric_navy', rotY: 0.22, tiltX: -0.42 },
+      { x: 1.56, z: 0.35, w: 0.38, d: 0.35, h: 0.160, mat: 'fabric_honey', rotY: -0.34, tiltX: -0.52 },
+    ],
+    // V3: under-bed storage boxes (y 0..0.19 clear zone)
+    underBedBoxes: [
+      { minX: 1.02, maxX: 1.62, minZ: 0.16, maxZ: 0.62, height: 0.17, mat: 'rattan_weave' },
+      { minX: 1.72, maxX: 2.32, minZ: 0.16, maxZ: 0.62, height: 0.17, mat: 'fabric_linen_oat' },
     ],
   },
 
@@ -126,28 +131,42 @@ export const SOFT = {
   nightLamp: {
     id: 'nightLamp',
     label: '床头蘑菇灯',
-    // Nightstand occupies x 2.33->2.77, z 1.62->2.02, top y=0.50
-    x: 2.53,
-    z: 1.77,
+    // V3: nightstand occupies x 2.35->2.77, z 1.44->1.84, top y=0.50
+    x: 2.55,
+    z: 1.60,
     baseY: 0.50,
     height: 0.27,
     shadeRadius: 0.108,
     anchorY: 0.66,
   },
 
-  // V2 §6.2: Vintage chest table lamp (brass stem + pleated oatmeal fabric shade)
+  // V3 §4: Vintage chest table lamp (brass stem + pleated oatmeal fabric shade)
+  // Chest top y=0.80, x 0.02..0.40, z 1.38..2.22
   chestLamp: {
     id: 'chestLamp',
     label: '斗柜台灯',
-    x: 0.20,
-    z: 1.66,
-    baseY: 0.88,
+    x: 0.21,
+    z: 1.54,
+    baseY: 0.80,
     totalHeight: 0.42,
-    shadeBottomY: 1.06,
-    shadeTopY: 1.30,
+    shadeBottomY: 0.98,
+    shadeTopY: 1.22,
     shadeBottomRadius: 0.13,
     shadeTopRadius: 0.095,
-    anchorY: 1.20,
+    anchorY: 1.12,
+  },
+
+  // V3 §7: Deep-sea-blue corduroy beanbag sofa (Togo-style), synced with gaming cart
+  beanbag: {
+    id: 'beanbag',
+    label: '懒人沙发',
+    colorKey: 'fabric_navy',
+    matKey: 'fabric_navy',
+    width: 0.76,
+    depth: 0.82,
+    height: 0.66,
+    hidden: { x: 1.54, z: 1.98, rotY: -0.72 },
+    gaming: { x: 1.64, z: 2.34, rotY: -2.45 },
   },
 
   corkBoard: {
@@ -260,57 +279,51 @@ export const SOFT = {
     },
   },
 
-  // V2 §3.3-A & §6.2: West wall softgoods & accents
+  // V3 §3 & §4: West wall softgoods & accents (no vase, no indigo tapestry, no crate cloth)
   westSoft: {
-    chestCup: { x: 0.22, y: 0.94, z: 1.99 }, // sits atop 2 flat books (h=0.06 on y=0.88)
-    chestFrame: { x: 0.045, y: 0.88, z: 2.10, width: 0.12, height: 0.16 },
+    // V3 §3: vertical Japanese seaside-tram poster at bed foot (west wall, z 0.44..0.99)
+    bedFootPoster: {
+      wallX: 0.0,
+      minZ: 0.44,
+      maxZ: 0.99,
+      minY: 0.86,
+      maxY: 1.68,
+      depth: 0.022,
+    },
+    // V3 §4: chest top items (chest top y=0.80)
+    chestCup: { x: 0.22, y: 0.86, z:2.04 }, // sits atop 2 flat books (h=0.06 on y=0.80)
+    chestFrame: { x: 0.05, y: 0.80, z: 2.14, width: 0.12, height: 0.16 },
     wallArtA: {
       wallX: 0.0,
       depth: 0.022,
-      minY: 1.18,
-      maxY: 1.58,
-      minZ: 1.83,
-      maxZ: 2.13,
+      minY: 1.16,
+      maxY: 1.56,
+      minZ: 1.80,
+      maxZ: 2.12,
     },
     wallArtB: {
       wallX: 0.0,
       depth: 0.018,
-      minY: 1.50,
-      maxY: 1.74,
-      minZ: 1.61,
-      maxZ: 1.79,
+      minY: 1.44,
+      maxY: 1.68,
+      minZ: 1.54,
+      maxZ: 1.74,
     },
-    indigoTapestry: {
-      wallX: 0.0,
-      minY: 1.24,
-      maxY: 1.86,
-      minZ: 3.19,
-      maxZ: 3.53,
-      dowelMinZ: 3.16,
-      dowelMaxZ: 3.56,
-      hookZ: 3.36,
-      hookY: 1.95,
+    // V3 §4: ladder shelf 4th tier (y=1.24) trailing pothos
+    shelfPothos: {
+      x: 0.20,
+      y: 1.24,
+      z: 2.42,
+      potRadius: 0.052,
+      potHeight: 0.072,
     },
-    shelfDriedFlowers: {
-      x: 0.13,
-      y: 1.70,
-      z: 2.78,
-      bottleHeight: 0.20,
-      peakY: 2.08, // sole intentional line-cross above west nageshi
-    },
+    // V3 §4: ladder shelf 2nd tier (y=0.44) small succulent
     shelfSucculent: {
-      // S2 shelf top y=0.88; tucked cleanly near north-front section clear of camera & acrylic box
       x: 0.19,
-      y: 0.88,
+      y: 0.44,
       z: 2.34,
       potRadius: 0.042,
       potHeight: 0.056,
-    },
-    crateCloth: {
-      // Inside open side of C1 cedar crate (z 3.06->3.66, y 0->0.30, x 0.02->0.38)
-      x: 0.25,
-      y: 0.018,
-      z: 3.50,
     },
   },
 
@@ -318,13 +331,13 @@ export const SOFT = {
     pegRail: {
       // East wall above nightstand, below nageshi rail (y=1.95)
       wallX: 2.77,
-      centerZ: 1.82,
+      centerZ: 1.68,
       y: 1.56,
       length: 0.36,
     },
     toteBag: {
       wallX: 2.77,
-      z: 1.91,
+      z: 1.76,
       pegY: 1.56,
     },
     wallClock: {
@@ -342,9 +355,17 @@ export const SOFT = {
       height: 0.33,
     },
     nightstandMug: {
-      x: 2.45,
-      z: 1.92,
+      x: 2.47,
+      z: 1.75,
       y: 0.50,
+    },
+    // V3 §5: rattan/canvas laundry hamper at north corner beside nightstand, clear of door & cart
+    laundryHamper: {
+      x: 2.55,
+      z: 1.96,
+      r: 0.15,
+      h: 0.44,
+      mat: 'rattan_weave',
     },
   },
 
@@ -352,11 +373,11 @@ export const SOFT = {
   planItems: [
     {
       id: 'bed',
-      label: '床 1.5×2.0',
-      minX: 0.69,
+      label: '床 1.35×2.0',
+      minX: 0.72,
       maxX: 2.75,
       minZ: 0.02,
-      maxZ: 1.58,
+      maxZ: 1.37,
       colorKey: 'fabric_olive',
       cameraId: 'bedTv',
     },
@@ -393,6 +414,20 @@ export const SOFT = {
       r: 0.14,
       colorKey: 'plant_leaf',
       cameraId: 'desk',
+    },
+    {
+      id: 'beanbag',
+      label: '懒人沙发',
+      minX: 1.16,
+      maxX: 1.92,
+      minZ: 1.57,
+      maxZ: 2.39,
+      shape: 'circle',
+      cx: 1.54,
+      cz: 1.98,
+      r: 0.41,
+      colorKey: 'fabric_navy',
+      cameraId: 'bedTv',
     },
   ],
 };

@@ -1,666 +1,355 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { createLeafGeometry, fbm2, safeMerge } from './cloth.js';
 
-/**
- * Procedural Japanese Shin-hanga woodblock print texture for West Wall Art A (0.30x0.40).
- */
-function createWoodblockArtATexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 340;
-  const c = canvas.getContext('2d');
+const SRGB = THREE.SRGBColorSpace;
+const smooth = (t) => t * t * (3 - 2 * t);
 
-  // Warm cream mat
-  c.fillStyle = '#efe7d6';
-  c.fillRect(0, 0, 256, 340);
-
-  // Recessed print area
-  const px = 26, py = 30, pw = 204, ph = 280;
-  const sky = c.createLinearGradient(px, py, px, py + ph);
-  sky.addColorStop(0, '#36455d');
-  sky.addColorStop(0.55, '#c6996b');
-  sky.addColorStop(1, '#e7d4b5');
-  c.fillStyle = sky;
-  c.fillRect(px, py, pw, ph);
-
-  // Soft harvest moon
-  c.fillStyle = '#f5ebd6';
-  c.beginPath();
-  c.arc(px + pw * 0.68, py + ph * 0.28, 22, 0, Math.PI * 2);
-  c.fill();
-
-  // Distant misty ridge
-  c.fillStyle = '#4e5b61';
-  c.beginPath();
-  c.moveTo(px, py + ph * 0.72);
-  c.quadraticCurveTo(px + pw * 0.36, py + ph * 0.48, px + pw, py + ph * 0.64);
-  c.lineTo(px + pw, py + ph);
-  c.lineTo(px, py + ph);
-  c.fill();
-
-  // Foreground dark temple eaves & pine bough
-  c.fillStyle = '#25292d';
-  c.beginPath();
-  c.moveTo(px, py + ph * 0.82);
-  c.quadraticCurveTo(px + pw * 0.55, py + ph * 0.72, px + pw, py + ph * 0.88);
-  c.lineTo(px + pw, py + ph);
-  c.lineTo(px, py + ph);
-  c.fill();
-
-  // Stylized pine branch silhouette from upper-left
-  c.strokeStyle = '#222624';
-  c.lineWidth = 4;
-  c.beginPath();
-  c.moveTo(px, py + ph * 0.20);
-  c.quadraticCurveTo(px + pw * 0.28, py + ph * 0.28, px + pw * 0.48, py + ph * 0.24);
-  c.stroke();
-  c.fillStyle = '#2d3b32';
-  for (const [dx, dy, r] of [[0.18, 0.24, 18], [0.34, 0.27, 22], [0.46, 0.23, 15]]) {
-    c.beginPath();
-    c.ellipse(px + pw * dx, py + ph * dy, r, r * 0.55, -0.2, 0, Math.PI * 2);
-    c.fill();
-  }
-
-  // Vermilion artist seal
-  c.fillStyle = '#9e3b2e';
-  c.fillRect(px + pw - 22, py + ph - 32, 11, 15);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = SRGB;
+  t.anisotropy = 4;
+  return t;
 }
 
-/**
- * Procedural quiet ink-brush botanical sketch texture for West Wall Art B (0.18x0.24).
- */
-function createInkSketchArtBTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 192;
-  canvas.height = 256;
-  const c = canvas.getContext('2d');
-
-  c.fillStyle = '#f1e9d8';
-  c.fillRect(0, 0, 192, 256);
-
-  // Subtle inner washi paper card
-  c.fillStyle = '#e8dec9';
-  c.fillRect(22, 24, 148, 208);
-
-  // Minimalist sumi-e ceramic vessel + single twig
-  c.strokeStyle = '#3b3228';
-  c.lineWidth = 3;
-  c.beginPath();
-  c.ellipse(96, 174, 24, 30, 0, 0, Math.PI * 2);
-  c.stroke();
-  c.beginPath();
-  c.moveTo(96, 146);
-  c.quadraticCurveTo(86, 102, 116, 62);
-  c.stroke();
-
-  c.fillStyle = '#626d4d';
-  for (const [x, y, a] of [[92, 115, -0.6], [106, 98, 0.5], [104, 78, -0.4]]) {
-    c.beginPath();
-    c.ellipse(x, y, 13, 6, a, 0, Math.PI * 2);
-    c.fill();
-  }
-
-  c.fillStyle = '#9e3b2e';
-  c.fillRect(136, 196, 10, 12);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-/**
- * Procedural sepia snapshot texture for leaning small chest photo frame (0.12x0.16).
- */
-function createSepiaPhotoTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 160;
-  canvas.height = 210;
-  const c = canvas.getContext('2d');
-
-  c.fillStyle = '#efe7d6';
-  c.fillRect(0, 0, 160, 210);
-  const g = c.createLinearGradient(16, 16, 16, 194);
-  g.addColorStop(0, '#c8b69b');
-  g.addColorStop(1, '#755c42');
-  c.fillStyle = g;
-  c.fillRect(16, 16, 128, 178);
-
-  // Soft silhouette of old wooden lane & lantern
-  c.fillStyle = '#473628';
-  c.fillRect(16, 112, 46, 82);
-  c.fillRect(102, 98, 42, 96);
-  c.fillStyle = '#ecd7b4';
-  c.beginPath();
-  c.arc(80, 78, 14, 0, Math.PI * 2);
-  c.fill();
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-/**
- * Builds a radially pleated fabric empire lamp shade (real pleated folds, NOT a smooth cone!).
- */
-function createPleatedLampShadeGeometry(rBot, rTop, height, pleats = 28) {
-  const radialSegs = pleats * 4;
-  const heightSegs = 6;
-  const cols = radialSegs + 1;
-  const rows = heightSegs + 1;
-
-  const positions = new Float32Array(cols * rows * 3);
-  const uvs = new Float32Array(cols * rows * 2);
-  const indices = [];
-
-  for (let j = 0; j <= heightSegs; j++) {
-    const v = j / heightSegs; // 0 = bottom, 1 = top
-    const baseR = THREE.MathUtils.lerp(rBot, rTop, v);
-    const y = v * height;
-    // Pleats slightly deeper toward bottom edge
-    const pleatAmp = THREE.MathUtils.lerp(0.0085, 0.0045, v);
-
-    for (let i = 0; i <= radialSegs; i++) {
-      const u = i / radialSegs;
-      const ang = u * Math.PI * 2;
-      const wave = Math.cos(ang * pleats);
-      const r = baseR + wave * pleatAmp;
-      const idx = j * cols + i;
-
-      positions[idx * 3] = Math.cos(ang) * r;
-      positions[idx * 3 + 1] = y;
-      positions[idx * 3 + 2] = Math.sin(ang) * r;
-      uvs[idx * 2] = u * 1.4;
-      uvs[idx * 2 + 1] = v * 0.5;
+function posterTexture() {
+  return canvasTex(512, 768, (g, w, h) => {
+    g.fillStyle = '#f2ead9'; g.fillRect(0, 0, w, h);
+    const m = 46, iw = w - m * 2, ih = h - m * 2 - 96;
+    const sky = g.createLinearGradient(0, m, 0, m + ih * 0.62);
+    sky.addColorStop(0, '#1b2a4a'); sky.addColorStop(0.55, '#3d4a6b');
+    sky.addColorStop(0.85, '#c96a3a'); sky.addColorStop(1, '#f0a35c');
+    g.fillStyle = sky; g.fillRect(m, m, iw, ih * 0.62);
+    g.fillStyle = '#16203a';
+    g.beginPath(); g.moveTo(m, m + ih * 0.62);
+    for (let i = 0; i <= 12; i++) {
+      const x = m + (iw * i) / 12;
+      const y = m + ih * 0.62 - Math.abs(Math.sin(i * 1.7)) * 46 - 8;
+      g.lineTo(x, y);
     }
-  }
-
-  for (let j = 0; j < heightSegs; j++) {
-    for (let i = 0; i < radialSegs; i++) {
-      const a = j * cols + i;
-      const b = a + 1;
-      const c = a + cols;
-      const d = c + 1;
-      indices.push(a, b, c, b, d, c);
+    g.lineTo(m + iw, m + ih * 0.62); g.closePath(); g.fill();
+    const sea = g.createLinearGradient(0, m + ih * 0.62, 0, m + ih);
+    sea.addColorStop(0, '#e08a4a'); sea.addColorStop(0.35, '#4a5a7a'); sea.addColorStop(1, '#1b2a4a');
+    g.fillStyle = sea; g.fillRect(m, m + ih * 0.62, iw, ih * 0.38);
+    g.strokeStyle = 'rgba(255,220,170,0.35)'; g.lineWidth = 2;
+    for (let i = 0; i < 14; i++) {
+      const y = m + ih * 0.66 + i * 9;
+      g.beginPath(); g.moveTo(m + 20 + (i % 3) * 30, y);
+      g.lineTo(m + iw - 20 - (i % 4) * 24, y); g.stroke();
     }
-  }
+    g.strokeStyle = '#0e1526'; g.lineWidth = 5;
+    g.beginPath(); g.moveTo(m, m + ih * 0.80); g.lineTo(m + iw, m + ih * 0.74); g.stroke();
+    g.fillStyle = '#0e1526';
+    for (let i = 0; i < 5; i++) {
+      const x = m + 40 + i * 78, y = m + ih * 0.80 - i * 5;
+      g.fillRect(x, y - 26, 62, 26);
+      g.fillStyle = '#ffcf8a';
+      for (let k = 0; k < 4; k++) g.fillRect(x + 6 + k * 14, y - 20, 9, 12);
+      g.fillStyle = '#0e1526';
+    }
+    g.fillStyle = '#1b2a4a'; g.textAlign = 'center';
+    g.font = '600 30px "Noto Serif JP", serif';
+    g.fillText('暮色海岸線', w / 2, h - 74);
+    g.font = '400 15px sans-serif'; g.fillStyle = '#5a5348';
+    g.fillText('TWILIGHT COASTAL LINE — EXHIBITION', w / 2, h - 48);
+    g.fillText('2024 · 海辺の電車と夕暮れ', w / 2, h - 28);
+  });
+}
 
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
+function artTexture(kind) {
+  return canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#efe6d4'; g.fillRect(0, 0, w, h);
+    if (kind === 'A') {
+      g.fillStyle = '#2f4a6b'; g.fillRect(24, 24, w - 48, h - 48);
+      g.fillStyle = '#e8a05a'; g.beginPath(); g.arc(w * 0.62, h * 0.42, 34, 0, 7); g.fill();
+      g.fillStyle = '#1b2a3a'; g.beginPath(); g.moveTo(24, h - 24);
+      g.lineTo(w * 0.35, h * 0.55); g.lineTo(w * 0.6, h * 0.72); g.lineTo(w - 24, h * 0.5);
+      g.lineTo(w - 24, h - 24); g.closePath(); g.fill();
+    } else {
+      g.fillStyle = '#d9c9a8'; g.fillRect(20, 20, w - 40, h - 40);
+      g.strokeStyle = '#3a4a5a'; g.lineWidth = 6;
+      for (let i = 0; i < 5; i++) {
+        g.beginPath(); g.moveTo(40, 60 + i * 34);
+        g.bezierCurveTo(100, 40 + i * 34, 160, 80 + i * 34, w - 40, 60 + i * 34);
+        g.stroke();
+      }
+    }
+  });
+}
+
+function pleatedShade(rTop, rBot, h, pleats) {
+  const geo = new THREE.CylinderGeometry(rTop, rBot, h, pleats * 2, 1, true);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i);
+    const a = Math.atan2(z, x);
+    const k = 1 + 0.055 * Math.cos(a * pleats);
+    p.setX(i, x * k); p.setZ(i, z * k);
+  }
   geo.computeVertexNormals();
   return geo;
 }
 
-/**
- * Builds all V2 West Wall softgoods & styling (§3.3-A & §6.2):
- * 1. Vintage Chest Table Lamp (brass slender stem + pleated oatmeal fabric shade,
- *    anchor 'chestLamp' at (0.20, 1.20, 1.66) + emissive)
- * 2. Chest top amber ceramic cup (on books) + leaning small oak photo frame
- * 3. Staggered Wall Art A (woodblock print) & Wall Art B (ink sketch)
- * 4. Indigo Wall Tapestry hung from a brass nageshi hook with natural hanging drape
- * 5. Ladder shelf top glass bottle with dried botanical flowers rising to y = 2.08
- * 6. Ladder shelf S2 amber ceramic mini succulent pot
- * 7. Folded indigo cloth peeking out from wooden crate C1
- */
 export function buildWestSoft(ctx, chestLampCfg, westCfg) {
   const group = new THREE.Group();
-  group.name = 'soft_west';
-
-  const brassParts = [];
-
-  // ===========================================================================
-  // 1. CHEST TABLE LAMP (x=0.20, z=1.66, baseY=0.88, totalHeight=0.42 -> y=1.30)
-  // ===========================================================================
-  {
-    const cl = chestLampCfg;
-    const lx = cl.x;
-    const ly = cl.baseY;
-    const lz = cl.z;
-
-    // Turned vintage brass weighted base + slender stem + finial
-    const basePts = [
-      new THREE.Vector2(0.001, 0.0),
-      new THREE.Vector2(0.068, 0.0),
-      new THREE.Vector2(0.066, 0.012),
-      new THREE.Vector2(0.050, 0.022),
-      new THREE.Vector2(0.022, 0.036),
-      new THREE.Vector2(0.0085, 0.052),
-      new THREE.Vector2(0.0068, 0.255),
-      new THREE.Vector2(0.014, 0.265),
-      new THREE.Vector2(0.014, 0.295),
-      new THREE.Vector2(0.005, 0.310),
-    ];
-    const baseGeo = new THREE.LatheGeometry(basePts, 24);
-    baseGeo.translate(lx, ly, lz);
-    brassParts.push(baseGeo);
-
-    // Subtle brass shade spider spokes + top finial at y=1.305
-    const finial = new THREE.SphereGeometry(0.009, 10, 8);
-    finial.scale(1, 1.35, 1);
-    finial.translate(lx, cl.shadeTopY + 0.008, lz);
-    brassParts.push(finial);
-
-    // Pleated oatmeal fabric shade (y: 1.06 -> 1.30, phi 0.26 -> 0.19)
-    const shadeH = cl.shadeTopY - cl.shadeBottomY;
-    const shadeGeo = createPleatedLampShadeGeometry(
-      cl.shadeBottomRadius,
-      cl.shadeTopRadius,
-      shadeH,
-      28
-    );
-    shadeGeo.translate(lx, cl.shadeBottomY, lz);
-
-    const shadeMat = ctx.mat('fabric_linen_oat').clone();
-    shadeMat.side = THREE.DoubleSide;
-    shadeMat.emissive = new THREE.Color(0xffa042);
-    shadeMat.emissiveIntensity = 0.0;
-    ctx.addEmissive('chestLamp', shadeMat, { day: 0.0, dusk: 0.52, night: 1.50 });
-
-    const shadeMesh = new THREE.Mesh(shadeGeo, shadeMat);
-    shadeMesh.name = 'chest_lamp_shade';
-    shadeMesh.userData.noCastShadow = true;
-    shadeMesh.castShadow = false;
-    shadeMesh.receiveShadow = true;
-    group.add(shadeMesh);
-
-    // Warm inner bulb
-    const bulbGeo = new THREE.SphereGeometry(0.022, 12, 10);
-    bulbGeo.scale(1, 1.25, 1);
-    bulbGeo.translate(lx, cl.anchorY, lz);
-    const bulbMat = ctx.mat('washi_paper').clone();
-    bulbMat.color = new THREE.Color(0xfff4df);
-    bulbMat.emissive = new THREE.Color(0xffb558);
-    bulbMat.emissiveIntensity = 0.0;
-    ctx.addEmissive('chestLamp_bulb', bulbMat, { day: 0.0, dusk: 0.9, night: 2.2 });
-
-    const bulbMesh = new THREE.Mesh(bulbGeo, bulbMat);
-    bulbMesh.name = 'chest_lamp_bulb';
-    bulbMesh.userData.noCastShadow = true;
-    bulbMesh.castShadow = false;
-    bulbMesh.receiveShadow = false;
-    group.add(bulbMesh);
-
-    // Register lighting anchor 'chestLamp' at (0.20, 1.20, 1.66)
-    const anchor = new THREE.Object3D();
-    anchor.name = 'anchor_chestLamp';
-    anchor.position.set(lx, cl.anchorY, lz);
-    group.add(anchor);
-    ctx.addAnchor('chestLamp', anchor);
-  }
-
-  // ===========================================================================
-  // 2. CHEST TOP STYLING: AMBER CERAMIC YUNOMI CUP + LEANING SMALL PHOTO FRAME
-  // ===========================================================================
-  {
-    const cup = westCfg.chestCup;
-    const cupPts = [
-      new THREE.Vector2(0.001, 0.0),
-      new THREE.Vector2(0.026, 0.0),
-      new THREE.Vector2(0.036, 0.022),
-      new THREE.Vector2(0.039, 0.062),
-      new THREE.Vector2(0.036, 0.078),
-      new THREE.Vector2(0.032, 0.078),
-      new THREE.Vector2(0.029, 0.012),
-    ];
-    const cupGeo = new THREE.LatheGeometry(cupPts, 22);
-    cupGeo.translate(cup.x, cup.y, cup.z);
-    const cupMesh = new THREE.Mesh(cupGeo, ctx.mat('ceramic_amber'));
-    cupMesh.name = 'west_chest_amber_cup';
-    group.add(cupMesh);
-
-    // Small leaning photo frame (0.12x0.16, wood_oak_natural, leaning back against west wall)
-    const cf = westCfg.chestFrame;
-    const fBar = 0.010;
-    const fD = 0.012;
-    const frameGroup = new THREE.Group();
-    frameGroup.name = 'west_chest_leaning_frame';
-
-    const fParts = [];
-    const addBar = (w, h, y, z, grain) => {
-      const g = new RoundedBoxGeometry(fD, h, w, 2, 0.002);
-      ctx.uv(g, { grain, scale: 1 });
-      g.translate(0, y, z);
-      fParts.push(g);
-    };
-    addBar(cf.width, fBar, cf.height - fBar * 0.5, 0, 'z');
-    addBar(cf.width, fBar, fBar * 0.5, 0, 'z');
-    addBar(fBar, cf.height - fBar * 2, cf.height * 0.5, -cf.width * 0.5 + fBar * 0.5, 'y');
-    addBar(fBar, cf.height - fBar * 2, cf.height * 0.5, cf.width * 0.5 - fBar * 0.5, 'y');
-
-    const cfGeo = safeMerge(fParts);
-    for (const g of fParts) g.dispose();
-    frameGroup.add(new THREE.Mesh(cfGeo, ctx.mat('wood_oak_natural')));
-
-    const photoGeo = new THREE.PlaneGeometry(cf.width - fBar * 1.8, cf.height - fBar * 1.8);
-    photoGeo.rotateY(Math.PI * 0.5);
-    photoGeo.translate(fD * 0.35, cf.height * 0.5, 0);
-    const photoMat = ctx.mat('washi_paper').clone();
-    photoMat.map = createSepiaPhotoTexture();
-    photoMat.color = new THREE.Color(0xffffff);
-    frameGroup.add(new THREE.Mesh(photoGeo, photoMat));
-
-    frameGroup.position.set(cf.x, cf.y, cf.z);
-    frameGroup.rotation.order = 'YXZ';
-    frameGroup.rotation.y = -0.14;
-    frameGroup.rotation.z = 0.20; // leans top edge back toward -X west wall
-    group.add(frameGroup);
-  }
-
-  // ===========================================================================
-  // 3. WEST WALL STAGGERED ART FRAMES A & B (above vintage chest, x = 0)
-  // ===========================================================================
-  const buildWestWallFrame = (name, spec, frameMatKey, textureFn) => {
-    const w = spec.maxZ - spec.minZ;
-    const h = spec.maxY - spec.minY;
-    const midZ = (spec.minZ + spec.maxZ) * 0.5;
-    const midY = (spec.minY + spec.maxY) * 0.5;
-    const bar = 0.017;
-    const d = spec.depth;
-
-    const parts = [];
-    const addB = (bh, bw, y, z, grain) => {
-      const g = new RoundedBoxGeometry(d, bh, bw, 2, 0.0025);
-      ctx.uv(g, { grain, scale: 1 });
-      g.translate(spec.wallX + d * 0.5, y, z);
-      parts.push(g);
-    };
-    addB(bar, w, spec.maxY - bar * 0.5, midZ, 'z');
-    addB(bar, w, spec.minY + bar * 0.5, midZ, 'z');
-    addB(h - bar * 2, bar, midY, spec.minZ + bar * 0.5, 'y');
-    addB(h - bar * 2, bar, midY, spec.maxZ - bar * 0.5, 'y');
-
-    const geo = safeMerge(parts);
-    for (const g of parts) g.dispose();
-    const fMesh = new THREE.Mesh(geo, ctx.mat(frameMatKey));
-    fMesh.name = `${name}_frame`;
-    group.add(fMesh);
-
-    const artGeo = new THREE.PlaneGeometry(w - bar * 1.8, h - bar * 1.8);
-    artGeo.rotateY(Math.PI * 0.5); // faces +X into room
-    artGeo.translate(spec.wallX + d * 0.62, midY, midZ);
-    const artMat = ctx.mat('washi_paper').clone();
-    artMat.map = textureFn();
-    artMat.color = new THREE.Color(0xffffff);
-    const artMesh = new THREE.Mesh(artGeo, artMat);
-    artMesh.name = `${name}_print`;
-    group.add(artMesh);
+  group.name = 'westSoft';
+  const M = ctx.materials || {};
+  const mat = (k, fb) => M[k] || fb;
+  const cfg = westCfg || (ctx.config && ctx.config.westSoft) || {};
+  const lampCfg = chestLampCfg || (ctx.config && ctx.config.chestLamp) || {
+    x: 0.21, z: 1.54, baseY: 0.80, totalHeight: 0.42, anchorY: 1.12,
   };
+  const add = (m) => { group.add(m); return m; };
+  const box = (w, h, d, r, m) => new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, r), m);
 
-  buildWestWallFrame('west_wall_art_A', westCfg.wallArtA, 'wood_teak_brown', createWoodblockArtATexture);
-  buildWestWallFrame('west_wall_art_B', westCfg.wallArtB, 'wood_oak_natural', createInkSketchArtBTexture);
+  /* ---------- 1. Bed-foot vertical poster (west wall) ---------- */
+  const bp = cfg.bedFootPoster || { wallX: 0, minZ: 0.44, maxZ: 0.99, minY: 0.86, maxY: 1.68, depth: 0.022 };
+  const pw = bp.maxZ - bp.minZ, ph = bp.maxY - bp.minY;
+  const posterG = new THREE.Group();
+  posterG.position.set(bp.wallX + bp.depth / 2, (bp.minY + bp.maxY) / 2, (bp.minZ + bp.maxZ) / 2);
+  posterG.rotation.y = Math.PI / 2;
+  const frameMat = mat('wood_golden_teak', new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.6 }));
+  const fT = 0.022;
+  const fr = [
+    [pw, fT, bp.depth, 0, ph / 2 - fT / 2, 0],
+    [pw, fT, bp.depth, 0, -ph / 2 + fT / 2, 0],
+    [fT, ph, bp.depth, -pw / 2 + fT / 2, 0, 0],
+    [fT, ph, bp.depth, pw / 2 - fT / 2, 0, 0],
+  ];
+  fr.forEach(([w, h, d, x, y, z]) => {
+    const m = box(w, h, d, 0.004, frameMat);
+    m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+    posterG.add(m);
+  });
+  const artMat = new THREE.MeshStandardMaterial({ map: posterTexture(), roughness: 0.85 });
+  const art = new THREE.Mesh(new THREE.PlaneGeometry(pw - fT * 2, ph - fT * 2), artMat);
+  art.position.set(0, 0, bp.depth / 2 - 0.004);
+  art.name = 'bed_foot_poster_art';
+  art.userData.skipMerge = true;
+  posterG.add(art);
+  add(posterG);
 
-  // ===========================================================================
-  // 4. INDIGO WALL TAPESTRY ON BRASS NAGESHI HOOK (藍染挂布, z 3.19->3.53)
-  // ===========================================================================
-  {
-    const tp = westCfg.indigoTapestry;
-    const midZ = (tp.minZ + tp.maxZ) * 0.5;
-    const w = tp.maxZ - tp.minZ; // 0.34
-    const h = tp.maxY - tp.minY; // 0.62
+  /* ---------- 2. Chest-top lamp, speaker, mug, frame + wall art ---------- */
+  const lampG = new THREE.Group();
+  lampG.position.set(lampCfg.x, lampCfg.baseY, lampCfg.z);
+  const brass = mat('metal_brass', new THREE.MeshStandardMaterial({ color: 0xb08d57, metalness: 0.85, roughness: 0.32 }));
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.022, 24), brass);
+  base.position.y = 0.011; base.castShadow = true; lampG.add(base);
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.20, 16), brass);
+  stem.position.y = 0.12; stem.castShadow = true; lampG.add(stem);
+  const shadeMat = new THREE.MeshStandardMaterial({
+    color: 0xe6d8bd, roughness: 0.9, side: THREE.DoubleSide,
+    emissive: new THREE.Color(0xffc98a), emissiveIntensity: 0,
+  });
+  const shade = new THREE.Mesh(pleatedShade(0.095, 0.13, 0.24, 28), shadeMat);
+  shade.position.y = 0.30; shade.castShadow = false;
+  shade.userData.noCastShadow = true; shade.userData.skipMerge = true;
+  lampG.add(shade);
+  const bulbMat = new THREE.MeshStandardMaterial({
+    color: 0xfff2d0, emissive: new THREE.Color(0xffd9a0), emissiveIntensity: 0,
+  });
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 10), bulbMat);
+  bulb.position.y = 0.28; bulb.userData.noCastShadow = true; bulb.userData.skipMerge = true;
+  lampG.add(bulb);
+  if (ctx.addEmissive) ctx.addEmissive('chestLamp', shadeMat, { day: 0, dusk: 0.52, night: 1.45 });
+  if (ctx.addEmissive) ctx.addEmissive('chestLamp', bulbMat, { day: 0, dusk: 0.9, night: 2.2 });
+  const anchor = new THREE.Object3D();
+  anchor.position.set(0, lampCfg.anchorY - lampCfg.baseY, 0);
+  anchor.name = 'chestLamp';
+  lampG.add(anchor);
+  if (ctx.addAnchor) ctx.addAnchor('chestLamp', anchor);
+  add(lampG);
 
-    // Brass nageshi hook clipped over West wall nageshi rail (y=1.95, x~0.018)
-    const hookCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.008, tp.hookY + 0.048, tp.hookZ),
-      new THREE.Vector3(0.022, tp.hookY + 0.048, tp.hookZ),
-      new THREE.Vector3(0.024, tp.hookY - 0.002, tp.hookZ),
-      new THREE.Vector3(0.032, tp.hookY - 0.012, tp.hookZ),
-      new THREE.Vector3(0.034, tp.hookY + 0.002, tp.hookZ),
-    ]);
-    brassParts.push(new THREE.TubeGeometry(hookCurve, 14, 0.0028, 6, false));
+  // Retro speaker
+  const spkG = new THREE.Group();
+  spkG.position.set(0.20, 0.80, 1.78);
+  const walnut = mat('wood_golden_teak', new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.6 }));
+  const spkBody = box(0.14, 0.11, 0.19, 0.008, walnut);
+  spkBody.position.y = 0.055; spkBody.castShadow = true; spkG.add(spkBody);
+  const grille = new THREE.Mesh(new THREE.CircleGeometry(0.042, 20),
+    mat('metal_black', new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.7 })));
+  grille.position.set(0.071, 0.055, 0); grille.rotation.y = Math.PI / 2; spkG.add(grille);
+  add(spkG);
 
-    // V-shaped hanging cotton cord from brass hook to top dowel
-    const cordCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.014, tp.maxY + 0.004, tp.minZ + 0.02),
-      new THREE.Vector3(0.029, tp.hookY - 0.008, tp.hookZ),
-      new THREE.Vector3(0.014, tp.maxY + 0.004, tp.maxZ - 0.02),
-    ]);
-    const cordGeo = new THREE.TubeGeometry(cordCurve, 12, 0.0014, 5, false);
-    const cordMesh = new THREE.Mesh(cordGeo, ctx.mat('fabric_linen_oat'));
-    cordMesh.name = 'west_tapestry_cord';
-    group.add(cordMesh);
+  // Amber mug (on 2 flat books)
+  const mugMat = mat('ceramic_amber', new THREE.MeshStandardMaterial({ color: 0xb5762f, roughness: 0.35 }));
+  const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.028, 0.075, 18), mugMat);
+  mug.position.set(0.22, 0.86 + 0.0375, 2.04); mug.castShadow = true; add(mug);
 
-    // Top wooden hanging dowel (z 3.16->3.56, y=1.86) + slim bottom weighting dowel
-    const dowelParts = [];
-    const topDowel = new THREE.CylinderGeometry(0.0065, 0.0065, tp.dowelMaxZ - tp.dowelMinZ, 10);
-    topDowel.rotateX(Math.PI * 0.5);
-    topDowel.translate(0.014, tp.maxY, midZ);
-    dowelParts.push(topDowel);
+  // Leaning photo frame
+  const pf = cfg.chestFrame || { x: 0.05, y: 0.80, z: 2.14, width: 0.12, height: 0.16 };
+  const pfG = new THREE.Group();
+  pfG.position.set(pf.x, pf.y, pf.z);
+  pfG.rotation.y = Math.PI / 2; pfG.rotation.x = -0.12;
+  const pfFrame = box(pf.width, pf.height, 0.012, 0.004, frameMat);
+  pfFrame.position.y = pf.height / 2; pfFrame.castShadow = true; pfG.add(pfFrame);
+  const pfArt = new THREE.Mesh(new THREE.PlaneGeometry(pf.width - 0.02, pf.height - 0.02),
+    new THREE.MeshStandardMaterial({ map: artTexture('B'), roughness: 0.9 }));
+  pfArt.position.set(0, pf.height / 2, 0.007); pfArt.userData.skipMerge = true; pfG.add(pfArt);
+  add(pfG);
 
-    const botDowel = new THREE.CylinderGeometry(0.0042, 0.0042, w + 0.02, 10);
-    botDowel.rotateX(Math.PI * 0.5);
-    botDowel.translate(0.012, tp.minY, midZ);
-    dowelParts.push(botDowel);
+  // Two offset wall prints
+  const wallArt = (a, kind) => {
+    const w = a.maxZ - a.minZ, h = a.maxY - a.minY;
+    const g = new THREE.Group();
+    g.position.set(a.wallX + a.depth / 2, (a.minY + a.maxY) / 2, (a.minZ + a.maxZ) / 2);
+    g.rotation.y = Math.PI / 2;
+    const t = 0.016;
+    [[w, t, 0, h / 2 - t / 2], [w, t, 0, -h / 2 + t / 2],
+     [t, h, -w / 2 + t / 2, 0], [t, h, w / 2 - t / 2, 0]].forEach(([bw, bh, bx, by]) => {
+      const m = box(bw, bh, a.depth, 0.003, frameMat);
+      m.position.set(bx, by, 0); m.castShadow = true; g.add(m);
+    });
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w - t * 2, h - t * 2),
+      new THREE.MeshStandardMaterial({ map: artTexture(kind), roughness: 0.9 }));
+    p.position.z = a.depth / 2 - 0.003; p.userData.skipMerge = true; g.add(p);
+    add(g);
+  };
+  wallArt(cfg.wallArtA || { wallX: 0, depth: 0.022, minY: 1.16, maxY: 1.56, minZ: 1.80, maxZ: 2.12 }, 'A');
+  wallArt(cfg.wallArtB || { wallX: 0, depth: 0.018, minY: 1.44, maxY: 1.68, minZ: 1.54, maxZ: 1.74 }, 'B');
 
-    const dowelsGeo = safeMerge(dowelParts);
-    for (const g of dowelParts) g.dispose();
-    const dowelsMesh = new THREE.Mesh(dowelsGeo, ctx.mat('wood_teak_brown'));
-    dowelsMesh.name = 'west_tapestry_dowels';
-    group.add(dowelsMesh);
-
-    // Softly draped indigo cloth panel (gentle natural gravity belly & vertical wave, NOT a flat board!)
-    const segZ = 20;
-    const segY = 28;
-    const clothGeo = new THREE.PlaneGeometry(w, h, segZ, segY);
-    const pos = clothGeo.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const u = pos.getX(i); // -w/2..+w/2 -> will map to Z
-      const v = pos.getY(i); // -h/2..+h/2 -> Y
-      const nu = u / (w * 0.5); // -1..1
-      const nv = (v + h * 0.5) / h; // 0 bottom .. 1 top
-
-      // Natural catenary drape away from wall + gentle organic ripples & slightly curled side hems
-      const midDrape = Math.sin(nv * Math.PI) * 0.0075;
-      const vertFold = Math.sin(nu * Math.PI * 2.5 + 0.4) * 0.0038 * Math.sin(nv * Math.PI);
-      const edgeCurl = nu * nu * 0.004 * Math.sin(nv * Math.PI);
-      const micro = fbm2(nu * 3.0 + 1.2, nv * 4.5, 2) * 0.0028 * Math.sin(nv * Math.PI);
-      const zOut = midDrape + vertFold + edgeCurl + micro;
-
-      pos.setXYZ(i, u, v, zOut);
-    }
-    clothGeo.computeVertexNormals();
-    clothGeo.rotateY(Math.PI * 0.5); // plane normal faces +X into room
-    clothGeo.translate(0.011, (tp.minY + tp.maxY) * 0.5, midZ);
-
-    const indigoMat = ctx.mat('fabric_indigo').clone();
-    indigoMat.side = THREE.DoubleSide;
-    const tapestryMesh = new THREE.Mesh(clothGeo, indigoMat);
-    tapestryMesh.name = 'west_indigo_tapestry';
-    group.add(tapestryMesh);
+  /* ---------- 3. Trailing pothos on ladder shelf tier 4 ---------- */
+  const pot = cfg.shelfPothos || { x: 0.20, y: 1.24, z: 2.42, potRadius: 0.052, potHeight: 0.072 };
+  const potG = new THREE.Group();
+  potG.position.set(pot.x, pot.y, pot.z);
+  const ceramic = mat('ceramic_white', new THREE.MeshStandardMaterial({ color: 0xf0ece2, roughness: 0.5 }));
+  const potMesh = new THREE.Mesh(new THREE.CylinderGeometry(pot.potRadius, pot.potRadius * 0.78, pot.potHeight, 20), ceramic);
+  potMesh.position.y = pot.potHeight / 2; potMesh.castShadow = true; potG.add(potMesh);
+  const soil = new THREE.Mesh(new THREE.CylinderGeometry(pot.potRadius * 0.92, pot.potRadius * 0.92, 0.012, 16),
+    mat('soil', new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 1 })));
+  soil.position.y = pot.potHeight - 0.006; potG.add(soil);
+  const leafMat = mat('plant_leaf', new THREE.MeshStandardMaterial({ color: 0x3f6b3a, roughness: 0.75 }));
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    const lf = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 6), leafMat);
+    lf.scale.set(1, 0.35, 1.5);
+    lf.position.set(Math.cos(a) * 0.035, pot.potHeight + 0.02 + (i % 3) * 0.012, Math.sin(a) * 0.035);
+    lf.rotation.y = a; lf.castShadow = true; potG.add(lf);
   }
-
-  // ===========================================================================
-  // 5. LADDER SHELF TOP GLASS BOTTLE + DRIED FLOWERS (x=0.13, y=1.70, z=2.78, peak y=2.08)
-  // ===========================================================================
-  {
-    const df = westCfg.shelfDriedFlowers;
-    const vx = df.x;
-    const vy = df.y;
-    const vz = df.z;
-
-    // Vintage Japanese glass apothecary bottle (h = 0.20m -> y=1.90)
-    const bPts = [
-      new THREE.Vector2(0.001, 0.0),
-      new THREE.Vector2(0.040, 0.0),
-      new THREE.Vector2(0.044, 0.020),
-      new THREE.Vector2(0.044, 0.115),
-      new THREE.Vector2(0.032, 0.145),
-      new THREE.Vector2(0.015, 0.168),
-      new THREE.Vector2(0.014, 0.195),
-      new THREE.Vector2(0.018, 0.200),
-      new THREE.Vector2(0.013, 0.200),
-    ];
-    const bottleGeo = new THREE.LatheGeometry(bPts, 24);
-    bottleGeo.translate(vx, vy, vz);
-    const bottleMesh = new THREE.Mesh(bottleGeo, ctx.mat('glass_clear'));
-    bottleMesh.name = 'west_shelf_glass_bottle';
-    bottleMesh.userData.noCastShadow = true;
-    bottleMesh.castShadow = false;
-    group.add(bottleMesh);
-
-    // 5 graceful arching dried botanical stems reaching up to y = 2.08 (sole west line-crossing!)
-    const stemSpecs = [
-      [[0, 0.14, 0], [0.008, 0.25, -0.012], [0.025, 0.34, -0.028], [0.042, 0.378, -0.042]], // peak 2.078
-      [[0, 0.14, 0], [-0.006, 0.24, 0.014], [-0.014, 0.32, 0.038], [-0.018, 0.365, 0.056]], // peak 2.065
-      [[0, 0.14, 0], [0.016, 0.23, 0.010], [0.048, 0.30, 0.026], [0.072, 0.335, 0.036]],
-      [[0, 0.14, 0], [0.004, 0.24, -0.022], [0.015, 0.31, -0.055], [0.024, 0.342, -0.076]],
-      [[0, 0.14, 0], [0.014, 0.22, -0.004], [0.036, 0.27, -0.008], [0.054, 0.295, -0.012]],
-    ];
-
-    const twigParts = [];
-    const plumeParts = [];
-    for (let si = 0; si < stemSpecs.length; si++) {
-      const pts = stemSpecs[si].map(([dx, dy, dz]) => new THREE.Vector3(vx + dx, vy + dy, vz + dz));
-      const curve = new THREE.CatmullRomCurve3(pts);
-      twigParts.push(new THREE.TubeGeometry(curve, 10, 0.0018, 5, false));
-
-      // Delicate dried pampas / lunaria seed plumes near upper third of each stem
-      for (let k = 0; k < 5; k++) {
-        const t = 0.62 + k * 0.095;
-        const pt = curve.getPoint(t);
-        const pod = new THREE.SphereGeometry(0.011 - k * 0.0012, 7, 6);
-        pod.scale(0.65, 1.55, 0.65);
-        pod.rotateZ((si % 2 ? 1 : -1) * 0.35);
-        pod.translate(pt.x + (k % 2 ? 0.005 : -0.005), pt.y, pt.z);
-        plumeParts.push(pod);
-      }
+  for (let v = 0; v < 3; v++) {
+    const a = (v / 3) * Math.PI * 2 + 0.6;
+    const pts = [];
+    for (let s = 0; s <= 6; s++) {
+      const t = s / 6;
+      pts.push(new THREE.Vector3(
+        Math.cos(a) * (0.05 + t * 0.05),
+        pot.potHeight - t * 0.30,
+        Math.sin(a) * (0.05 + t * 0.05)
+      ));
     }
-
-    const twigsGeo = safeMerge(twigParts);
-    for (const g of twigParts) g.dispose();
-    const twigsMesh = new THREE.Mesh(twigsGeo, ctx.mat('wood_aged_cedar'));
-    twigsMesh.name = 'west_dried_flower_stems';
-    group.add(twigsMesh);
-
-    const plumesGeo = safeMerge(plumeParts);
-    for (const g of plumeParts) g.dispose();
-    const plumesMesh = new THREE.Mesh(plumesGeo, ctx.mat('fabric_linen_oat'));
-    plumesMesh.name = 'west_dried_flower_plumes';
-    group.add(plumesMesh);
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const vine = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.004, 5, false), leafMat);
+    vine.castShadow = true; potG.add(vine);
+    for (let s = 1; s <= 5; s++) {
+      const p = curve.getPoint(s / 6);
+      const lf = new THREE.Mesh(new THREE.SphereGeometry(0.022, 7, 5), leafMat);
+      lf.scale.set(1, 0.3, 1.4);
+      lf.position.copy(p); lf.rotation.y = a + s; lf.castShadow = true; potG.add(lf);
+    }
   }
+  add(potG);
 
-  // ===========================================================================
-  // 6. LADDER SHELF S2 AMBER CERAMIC MINI SUCCULENT POT (x=0.19, y=0.88, z=2.34)
-  // ===========================================================================
-  {
-    const sc = westCfg.shelfSucculent;
-    const pPts = [
-      new THREE.Vector2(0.001, 0.0),
-      new THREE.Vector2(sc.potRadius * 0.78, 0.0),
-      new THREE.Vector2(sc.potRadius, sc.potHeight * 0.6),
-      new THREE.Vector2(sc.potRadius * 0.96, sc.potHeight),
-      new THREE.Vector2(sc.potRadius * 0.82, sc.potHeight),
-      new THREE.Vector2(sc.potRadius * 0.78, sc.potHeight - 0.014),
-    ];
-    const potGeo = new THREE.LatheGeometry(pPts, 20);
-    potGeo.translate(sc.x, sc.y, sc.z);
-    const potMesh = new THREE.Mesh(potGeo, ctx.mat('ceramic_amber'));
-    potMesh.name = 'west_shelf_succulent_pot';
-    group.add(potMesh);
+  /* ---------- 4. Rattan laundry hamper (east wall, north of nightstand) ---------- */
+  const ham = (ctx.config && ctx.config.decor && ctx.config.decor.laundryHamper) ||
+    { x: 2.55, z: 1.96, r: 0.15, h: 0.44 };
+  const hamG = new THREE.Group();
+  hamG.position.set(ham.x, 0, ham.z);
+  const rattan = mat('rattan_weave', new THREE.MeshStandardMaterial({ color: 0xb08a55, roughness: 0.85 }));
+  const hamBody = new THREE.Mesh(new THREE.CylinderGeometry(ham.r, ham.r * 0.82, ham.h, 22, 1, true), rattan);
+  hamBody.position.y = ham.h / 2; hamBody.castShadow = true; hamBody.receiveShadow = true;
+  hamBody.material.side = THREE.DoubleSide;
+  hamG.add(hamBody);
+  const hamBottom = new THREE.Mesh(new THREE.CircleGeometry(ham.r * 0.82, 22), rattan);
+  hamBottom.rotation.x = -Math.PI / 2; hamBottom.position.y = 0.004; hamG.add(hamBottom);
+  const clothMat = mat('fabric_linen_oat', new THREE.MeshStandardMaterial({ color: 0xd8cbb0, roughness: 0.95 }));
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(ham.r, 0.022, 8, 24), clothMat);
+  rim.rotation.x = Math.PI / 2; rim.position.y = ham.h; rim.castShadow = true; hamG.add(rim);
+  add(hamG);
 
-    const soilGeo = new THREE.CylinderGeometry(sc.potRadius * 0.80, sc.potRadius * 0.80, 0.006, 14);
-    soilGeo.translate(sc.x, sc.y + sc.potHeight - 0.008, sc.z);
-    const soilMesh = new THREE.Mesh(soilGeo, ctx.mat('soil'));
-    soilMesh.name = 'west_shelf_succulent_soil';
-    group.add(soilMesh);
-
-    // Sculpted echeveria succulent rosette (merged curved fleshy leaves)
-    const baseLeaf = createLeafGeometry('broad');
-    const succParts = [];
-    const tiers = [
-      { n: 7, pitch: 0.25, scale: 0.42, yOff: 0.002 },
-      { n: 6, pitch: 0.58, scale: 0.34, yOff: 0.008 },
-      { n: 5, pitch: 0.95, scale: 0.24, yOff: 0.014 },
-    ];
-    for (let ti = 0; ti < tiers.length; ti++) {
-      const tr = tiers[ti];
-      for (let k = 0; k < tr.n; k++) {
-        const ang = (k / tr.n) * Math.PI * 2 + ti * 0.52;
-        const lg = baseLeaf.clone();
-        lg.scale(tr.scale, tr.scale * 1.4, tr.scale * 0.78);
-        lg.rotateX(-tr.pitch);
-        lg.rotateY(ang);
-        lg.translate(
-          sc.x + Math.sin(ang) * 0.006,
-          sc.y + sc.potHeight - 0.004 + tr.yOff,
-          sc.z + Math.cos(ang) * 0.006
-        );
-        succParts.push(lg);
-      }
-    }
-    baseLeaf.dispose();
-
-    const succGeo = safeMerge(succParts);
-    for (const g of succParts) g.dispose();
-    const succMat = ctx.mat('plant_leaf').clone();
-    succMat.side = THREE.DoubleSide;
-    const succMesh = new THREE.Mesh(succGeo, succMat);
-    succMesh.name = 'west_shelf_succulent_leaves';
-    group.add(succMesh);
+  /* ---------- 5. Deep-sea-blue corduroy Togo beanbag sofa ---------- */
+  const bbCfg = (ctx.config && ctx.config.beanbag) || {
+    width: 0.76, depth: 0.82, height: 0.66,
+    hidden: { x: 1.54, z: 1.98, rotY: -0.72 },
+    gaming: { x: 1.64, z: 2.34, rotY: -2.45 },
+  };
+  const sofa = new THREE.Group();
+  sofa.name = 'gaming_beanbag_sofa';
+  sofa.userData.skipMerge = true;
+  const navy = mat('fabric_navy', new THREE.MeshStandardMaterial({ color: 0x1e2f4d, roughness: 0.95 }));
+  const rib = (w, h, d, x, y, z, rx, rz) => {
+    const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * 0.42), navy);
+    m.position.set(x, y, z);
+    if (rx) m.rotation.x = rx;
+    if (rz) m.rotation.z = rz;
+    m.castShadow = true; m.receiveShadow = true;
+    m.userData.skipMerge = true;
+    sofa.add(m);
+    return m;
+  };
+  // Seat base channels (horizontal corduroy ribs)
+  for (let i = 0; i < 4; i++) {
+    rib(0.74, 0.13, 0.20, 0, 0.075 + i * 0.005, -0.30 + i * 0.19, 0, 0);
   }
-
-  // ===========================================================================
-  // 7. FOLDED INDIGO CLOTH PEEKING OUT OF WOODEN CRATE C1
-  // ===========================================================================
-  {
-    const cc = westCfg.crateCloth;
-    const clothParts = [];
-    // Soft folded blanket stack tucked inside crate C1 (y: 0.018 -> 0.11)
-    for (let layer = 0; layer < 2; layer++) {
-      const g = new RoundedBoxGeometry(0.22, 0.036, 0.18, 6, 0.012);
-      const pos = g.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i);
-        const y = pos.getY(i);
-        const z = pos.getZ(i);
-        const ripple = fbm2(x * 10 + layer * 3.1, z * 10, 2) * 0.005;
-        pos.setXYZ(i, x, y + ripple, z);
-      }
-      g.computeVertexNormals();
-      ctx.uv(g, { grain: 'z', scale: 1.4 });
-      g.rotateY(layer === 0 ? 0.06 : -0.09);
-      g.translate(cc.x + layer * 0.015, cc.y + 0.018 + layer * 0.032, cc.z - layer * 0.01);
-      clothParts.push(g);
-    }
-
-    // Soft peeking corner lip draping slightly over the +x crate floor edge (x ~ 0.39)
-    const lipGeo = new THREE.PlaneGeometry(0.11, 0.08, 8, 6);
-    const lPos = lipGeo.attributes.position;
-    for (let i = 0; i < lPos.count; i++) {
-      const u = lPos.getX(i); // along Z
-      const v = lPos.getY(i); // along X outward
-      const t = (v + 0.04) / 0.08; // 0 inside .. 1 peeking out
-      const droop = -0.022 * t * t;
-      const wave = Math.sin(u * 35) * 0.004 * t;
-      lPos.setXYZ(i, u, droop + wave, v);
-    }
-    lipGeo.computeVertexNormals();
-    lipGeo.rotateY(Math.PI * 0.5);
-    lipGeo.translate(cc.x + 0.125, cc.y + 0.042, cc.z - 0.01);
-    clothParts.push(lipGeo);
-
-    const crateClothGeo = safeMerge(clothParts);
-    for (const g of clothParts) g.dispose();
-    const crateClothMat = ctx.mat('fabric_indigo').clone();
-    crateClothMat.side = THREE.DoubleSide;
-    const crateClothMesh = new THREE.Mesh(crateClothGeo, crateClothMat);
-    crateClothMesh.name = 'west_crate_indigo_cloth';
-    group.add(crateClothMesh);
+  // Reclining backrest channels
+  for (let i = 0; i < 5; i++) {
+    const t = i / 4;
+    rib(0.72, 0.115, 0.17, 0, 0.20 + t * 0.34, 0.30 + t * 0.10, -0.55 - t * 0.35, 0);
   }
+  // Rolled side bolsters
+  [-1, 1].forEach((s) => {
+    for (let i = 0; i < 3; i++) {
+      rib(0.15, 0.16, 0.30, s * 0.31, 0.10 + i * 0.02, -0.22 + i * 0.24, 0, s * 0.18);
+    }
+  });
+  // Top headrest roll
+  rib(0.66, 0.14, 0.16, 0, 0.58, 0.40, -0.9, 0);
+  sofa.position.set(bbCfg.hidden.x, 0, bbCfg.hidden.z);
+  sofa.rotation.y = bbCfg.hidden.rotY;
+  add(sofa);
 
-  // Merge all brass hardware (lamp base/stem/finial + nageshi hook) into 1 draw call
-  if (brassParts.length > 0) {
-    const g = safeMerge(brassParts);
-    for (const p of brassParts) p.dispose();
-    const mesh = new THREE.Mesh(g, ctx.mat('metal_brass'));
-    mesh.name = 'west_brass_hardware';
-    group.add(mesh);
+  // Dynamic collider
+  const halfW = bbCfg.width / 2, halfD = bbCfg.depth / 2;
+  const collider = ctx.addCollider
+    ? ctx.addCollider({ id: 'beanbag', minX: 0, maxX: 0, minZ: 0, maxZ: 0, height: bbCfg.height })
+    : { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
+  const updateCollider = (x, z, rotY) => {
+    const c = Math.abs(Math.cos(rotY)), s = Math.abs(Math.sin(rotY));
+    const ex = halfW * c + halfD * s, ez = halfW * s + halfD * c;
+    collider.minX = x - ex; collider.maxX = x + ex;
+    collider.minZ = z - ez; collider.maxZ = z + ez;
+  };
+  updateCollider(bbCfg.hidden.x, bbCfg.hidden.z, bbCfg.hidden.rotY);
+
+  // Animation state
+  let mode = (ctx.state && ctx.state.gamingMode) || 'hidden';
+  let from = { ...bbCfg[mode] }, to = { ...bbCfg[mode] };
+  let tAnim = 1;
+  const DUR = 0.9;
+  if (ctx.on) {
+    ctx.on('gamingMode', (m) => {
+      if (m !== 'hidden' && m !== 'gaming') return;
+      from = { x: sofa.position.x, z: sofa.position.z, rotY: sofa.rotation.y };
+      to = { ...bbCfg[m] };
+      tAnim = 0; mode = m;
+    });
+  }
+  if (ctx.onFrame) {
+    ctx.onFrame((dt) => {
+      if (tAnim >= 1) return;
+      tAnim = Math.min(1, tAnim + dt / DUR);
+      const k = smooth(tAnim);
+      const x = from.x + (to.x - from.x) * k;
+      const z = from.z + (to.z - from.z) * k;
+      const r = from.rotY + (to.rotY - from.rotY) * k;
+      sofa.position.set(x, 0, z);
+      sofa.rotation.y = r;
+      updateCollider(x, z, r);
+    });
   }
 
   return group;
 }
+
+export default buildWestSoft;

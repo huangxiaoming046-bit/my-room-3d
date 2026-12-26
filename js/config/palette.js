@@ -33,7 +33,7 @@ export const ROOM_COLORS = Object.freeze({
   woodOakNatural: '#B07E4F',   // T3 中古栎木（梯形细柱层架/壁挂 B 小画框）
   woodAgedCedar: '#B39472',    // T4 旧杉木（青森苹果木箱/柜顶茶箱）
   woodAgedCedarLate: '#8A6A4A',// T4 旧杉木晚材色
-  floorTeak: '#6A4222',        // 地板柚木棕（120×900mm 错缝）
+  floorTeak: '#825B38',        // 地板柚木棕（120×900mm 错缝）
   woodTeak: '#BD733D',         // 柚木色（面板柜体可切换）
   woodHoney: '#D99647',        // 蜂蜜色（面板柜体可切换 / 小物）
 

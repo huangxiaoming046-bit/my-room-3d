@@ -1,4 +1,4 @@
-// V2 Scene light rig:
+// V3 Scene light rig:
 // - Sun DirectionalLight (from north bay window treated as south-facing: -z, slightly east +x)
 //   Shadow penumbra radius adapts dynamically to blindMount ('flush' sharp vs 'inset' soft)
 // - Window skylight RectAreaLight (with RectAreaLightUniformsLib.init()), modulated softly by blindDrop
@@ -8,7 +8,10 @@
 //   pendant (2700K center, smooth main + soft ceiling dapple on high),
 //   nightLamp (2400K east bedside), deskLamp (3000K south desk SpotLight),
 //   chestLamp (2400K west chest PointLight with soft shadow on high),
-//   tvScreen (6500K outward-facing SpotLight — zero self-reflection on screen).
+//   tvScreen (6500K outward-facing SpotLight — zero self-reflection on screen; V3: bound to gamingMode),
+//   shelfLight (V3: 3000K display-shelf wall-wash PointLight, distance 2.6, decay 1.8, no shadow),
+//   figureLight (V3: 3800K Ra95 showcase niche PointLight, distance 1.4, decay 1.6, no shadow).
+// V3: shelfLight + figureLight are both driven by the single 'shelfLight' lamp toggle.
 
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { kelvinToColor } from './colorTemp.js';
@@ -129,11 +132,20 @@ export function createLightRig(ctx, cfg) {
     deskLamp: null,
     chestLamp: null,
     tvScreen: null,
+    shelfLight: null,
+    figureLight: null,
   };
 
   let currentQuality = ctx.quality || 'high';
   let elapsedTime = 0;
   let lastTvBaseIntensity = 0;
+  let lastShelfBaseIntensity = 0;
+  let lastFigureBaseIntensity = 0;
+
+  // V3: gamingMode state ('hidden' | 'gaming') — gates the rolling-cart screen glow
+  let gamingMode = ctx.state?.gamingMode === 'gaming' ? 'gaming' : 'hidden';
+  let gamingBlend = gamingMode === 'gaming' ? 1.0 : 0.0;
+  let targetGamingBlend = gamingBlend;
 
   // Dynamic room geometry states that affect light propagation
   let mountBlend = ctx.state?.blindMount === 'inset' ? 1.0 : 0.0; // 0 = flush, 1 = inset
@@ -162,6 +174,8 @@ export function createLightRig(ctx, cfg) {
     practicals.deskLamp = null;
     practicals.chestLamp = null;
     practicals.tvScreen = null;
+    practicals.shelfLight = null;
+    practicals.figureLight = null;
   }
 
   function bindAnchors() {
@@ -169,6 +183,10 @@ export function createLightRig(ctx, cfg) {
     const anchors = ctx.anchors || {};
     const qCfg = cfg.quality[currentQuality] || cfg.quality.high;
     const split = cfg.pendantSplit || { mainRatio: 0.84, dappleRatio: 0.16, dappleDistance: 2.35 };
+    const falloff = cfg.practicalFalloff || {
+      shelfLight: { distance: 2.6, decay: 1.8 },
+      figureLight: { distance: 1.4, decay: 1.6 },
+    };
 
     // Update windowLight position & size if windowGlass anchor exists
     if (anchors.windowGlass) {
@@ -280,6 +298,7 @@ export function createLightRig(ctx, cfg) {
     }
 
     // 5e. TV Screen Subtle Glow (6500K outward SpotLight facing +x into room)
+    // V3: bound to gamingMode — only emits when the rolling cart is pulled out.
     if (anchors.tvScreen) {
       const pos = getAnchorWorldPosition(THREE, anchors.tvScreen);
       if (pos) {
@@ -292,6 +311,39 @@ export function createLightRig(ctx, cfg) {
         practicalGroup.add(spot);
         practicalGroup.add(spot.target);
         practicals.tvScreen = spot;
+      }
+    }
+
+    // 5f. V3 Display-Shelf Wall-Wash Strip (west, 3000K PointLight, distance 2.6, decay 1.8)
+    // Washes the west wall & ladder-shelf contents; no shadow for soft indirect feel.
+    if (anchors.shelfLight) {
+      const pos = getAnchorWorldPosition(THREE, anchors.shelfLight);
+      if (pos) {
+        const sf = falloff.shelfLight || { distance: 2.6, decay: 1.8 };
+        const light = new THREE.PointLight(0xffc98a, 0, sf.distance, sf.decay);
+        light.name = 'practical_shelfLight';
+        kelvinToColor(THREE, cfg.practicalKelvin.shelfLight, light.color);
+        // Keep slightly off the west wall so the wash reads as indirect bounce
+        light.position.set(Math.max(pos.x, 0.22), pos.y, pos.z);
+        light.castShadow = false;
+        practicalGroup.add(light);
+        practicals.shelfLight = light;
+      }
+    }
+
+    // 5g. V3 Showcase Niche Lamp (3800K Ra95 high-CRI PointLight, distance 1.4, decay 1.6)
+    // Makes the 3 anime figures pop crisply inside the glass niche; no shadow.
+    if (anchors.figureLight) {
+      const pos = getAnchorWorldPosition(THREE, anchors.figureLight);
+      if (pos) {
+        const ff = falloff.figureLight || { distance: 1.4, decay: 1.6 };
+        const light = new THREE.PointLight(0xfff0d8, 0, ff.distance, ff.decay);
+        light.name = 'practical_figureLight';
+        kelvinToColor(THREE, cfg.practicalKelvin.figureLight, light.color);
+        light.position.set(Math.max(pos.x, 0.20), pos.y, pos.z);
+        light.castShadow = false;
+        practicalGroup.add(light);
+        practicals.figureLight = light;
       }
     }
   }
@@ -335,20 +387,61 @@ export function createLightRig(ctx, cfg) {
     }
   }
 
+  // V3: gamingMode setter (also driven by the 'gamingMode' event via ctx.on)
+  function setGamingMode(mode, instant = false) {
+    gamingMode = mode === 'gaming' ? 'gaming' : 'hidden';
+    targetGamingBlend = gamingMode === 'gaming' ? 1.0 : 0.0;
+    if (instant) {
+      gamingBlend = targetGamingBlend;
+    }
+  }
+
+  // V3: individual lamp switch helper — keeps shelfLight + figureLight + emissive strip in sync.
+  // Accepts 'shelfLight' (drives both point lights) as well as the classic lamp ids.
+  function setLamp(id, on) {
+    const level = on ? 1 : 0;
+    if (id === 'shelfLight') {
+      if (practicals.shelfLight) {
+        practicals.shelfLight.intensity = lastShelfBaseIntensity * level;
+      }
+      if (practicals.figureLight) {
+        practicals.figureLight.intensity = lastFigureBaseIntensity * level;
+      }
+      const em = ctx.emissives && ctx.emissives.shelfLight;
+      if (em) {
+        if (typeof em.setIntensity === 'function') {
+          em.setIntensity(level);
+        } else if (em.material && 'emissiveIntensity' in em.material) {
+          em.material.emissiveIntensity = level;
+        } else if ('intensity' in em) {
+          em.intensity = level;
+        }
+      }
+      return;
+    }
+    if (id === 'tvScreen') {
+      if (practicals.tvScreen) {
+        practicals.tvScreen.intensity = lastTvBaseIntensity * level;
+      }
+      return;
+    }
+    // Classic lamps are handled through applyState lampLevels; nothing extra needed here.
+  }
+
   const tmpSunDir = new THREE.Vector3();
 
   /**
    * Apply interpolated lighting state & individual lamp toggle levels.
    * @param {object} s blended mood state
    * @param {number} lightMultiplier user slider (0.3..1.8, default 1.0)
-   * @param {{ pendant: number, nightLamp: number, deskLamp: number, chestLamp: number }} lampLevels
+   * @param {{ pendant: number, nightLamp: number, deskLamp: number, chestLamp: number, shelfLight?: number }} lampLevels
    * @returns {THREE.Vector3} normalized direction TOWARD the sun (for exterior sky shader)
    */
   function applyState(s, lightMultiplier = 1.0, lampLevels = null) {
     const mult = Math.max(0.2, Math.min(2.5, lightMultiplier));
     const qCfg = cfg.quality[currentQuality] || cfg.quality.high;
     const split = cfg.pendantSplit || { mainRatio: 0.84, dappleRatio: 0.16 };
-    const lv = lampLevels || { pendant: 1, nightLamp: 1, deskLamp: 1, chestLamp: 1 };
+    const lv = lampLevels || { pendant: 1, nightLamp: 1, deskLamp: 1, chestLamp: 1, shelfLight: 1 };
 
     // --- Sun position from elevation & azimuth ---
     const elevRad = THREE.MathUtils.degToRad(s.sunElevationDeg);
@@ -411,9 +504,21 @@ export function createLightRig(ctx, cfg) {
       practicals.chestLamp.castShadow = Boolean(qCfg.chestLampShadow) && cInt > 0.03;
     }
 
-    lastTvBaseIntensity = s.tvScreenIntensity * mult;
+    // V3: shelfLight + figureLight share the single 'shelfLight' toggle
+    const shelfLevel = lv.shelfLight ?? 0;
+    lastShelfBaseIntensity = (s.shelfLightIntensity ?? 0) * mult;
+    lastFigureBaseIntensity = (s.figureLightIntensity ?? 0) * mult;
+    if (practicals.shelfLight) {
+      practicals.shelfLight.intensity = lastShelfBaseIntensity * shelfLevel;
+    }
+    if (practicals.figureLight) {
+      practicals.figureLight.intensity = lastFigureBaseIntensity * shelfLevel;
+    }
+
+    // V3: tvScreen glow gated by gamingMode (only when rolling cart is pulled out)
+    lastTvBaseIntensity = (s.tvScreenIntensity ?? 0) * mult;
     if (practicals.tvScreen) {
-      practicals.tvScreen.intensity = lastTvBaseIntensity;
+      practicals.tvScreen.intensity = lastTvBaseIntensity * gamingBlend;
     }
 
     return tmpSunDir;
@@ -433,10 +538,22 @@ export function createLightRig(ctx, cfg) {
       applySunShadowRadius();
     }
 
-    // Subtle living shimmer on TV screen glow at dusk/night
-    if (practicals.tvScreen && lastTvBaseIntensity > 0.01) {
+    // V3: smooth gamingMode blend (0.9s matching the rolling cart slide)
+    if (Math.abs(gamingBlend - targetGamingBlend) > 0.0005) {
+      const gStep = dt / 0.9;
+      if (gamingBlend < targetGamingBlend) {
+        gamingBlend = Math.min(targetGamingBlend, gamingBlend + gStep);
+      } else {
+        gamingBlend = Math.max(targetGamingBlend, gamingBlend - gStep);
+      }
+    }
+
+    // Subtle living shimmer on TV screen glow at dusk/night (only while gaming cart is out)
+    if (practicals.tvScreen && lastTvBaseIntensity > 0.01 && gamingBlend > 0.001) {
       const shimmer = 1.0 + 0.045 * Math.sin(elapsedTime * 1.9) + 0.025 * Math.sin(elapsedTime * 4.3);
-      practicals.tvScreen.intensity = lastTvBaseIntensity * shimmer;
+      practicals.tvScreen.intensity = lastTvBaseIntensity * gamingBlend * shimmer;
+    } else if (practicals.tvScreen) {
+      practicals.tvScreen.intensity = 0;
     }
   }
 
@@ -446,6 +563,13 @@ export function createLightRig(ctx, cfg) {
       sunLight.shadow.map.dispose();
     }
     scene.remove(root);
+  }
+
+  // V3: subscribe to gamingMode events if the context exposes an event bus
+  if (ctx && typeof ctx.on === 'function') {
+    ctx.on('gamingMode', (mode) => {
+      setGamingMode(mode, false);
+    });
   }
 
   setQuality(currentQuality);
@@ -462,6 +586,8 @@ export function createLightRig(ctx, cfg) {
     setBlindMount,
     setBlindDrop,
     setDoorAngle,
+    setGamingMode,
+    setLamp,
     applyState,
     update,
     dispose,

@@ -1,83 +1,12 @@
-// V2 西墙三件昭和日杂成品家具（替代原通顶白书架，严格对齐《设计方案-v2.md》§3.3-A & §6.2）：
-//   1. 中古斗柜（整理箪笥，深柚木 + 黑铁吊环拉手与隅金具，南侧小抽屉微拉 3.5cm）
-//   2. 梯形细柱层架（中古栎木，前腿 A 字后倾 + φ16mm 细圆柱 + 无背板透墙 + 下密上疏日杂陈设）
-//   3. 旧杉木果箱（印褪色砖红「青森りんご」）+ 藤编带盖筐 + 木壳真空管收音机
+// V3 西墙年轻化男大日杂配套（严格对齐《设计方案-v3.md》§3.3-A & §6.2）：
+//   1. 胡桃木推拉栅格门矮边柜（北半 12 根竖细格栅推拉门 + 南半 4 平抽屉）
+//   2. 同木色黑铁细框背光高展示架（5 层胡桃层板 + 中层双格玻璃门手办龛）
+//   3. buildCrateStack 保留空 Group 导出（V3 已删除旧杉木果箱堆叠）
 
-import { GeometryBatcher, createRNG } from './helpers.js';
-
-// 程序化生成褪色砖红戳记「青森りんご」透明贴图（#9E3B2E 50% 透明，旧木箱印章感）
-function createAppleCrateStampMaterial(THREE) {
-  if (typeof document === 'undefined') {
-    return new THREE.MeshStandardMaterial({
-      color: 0x9e3b2e,
-      transparent: true,
-      opacity: 0.45,
-      roughness: 0.92,
-      depthWrite: false,
-    });
-  }
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 256;
-  const g = canvas.getContext('2d');
-  g.clearRect(0, 0, 512, 256);
-
-  // 略带磨损感的双线木箱红章边框
-  g.strokeStyle = 'rgba(158, 59, 46, 0.56)';
-  g.lineWidth = 6;
-  g.strokeRect(22, 24, 468, 208);
-  g.lineWidth = 2.5;
-  g.strokeRect(32, 34, 448, 188);
-
-  // 顶部小字「特選・津軽」
-  g.fillStyle = 'rgba(158, 59, 46, 0.52)';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.font = 'bold 26px "Yu Mincho", "Hiragino Mincho ProN", "Songti SC", serif';
-  g.fillText('特 選 ・ 津 軽', 256, 72);
-
-  // 主字「青森りんご」
-  g.font = 'bold 68px "Yu Mincho", "Hiragino Mincho ProN", "Songti SC", serif';
-  g.fillText('青森りんご', 256, 142);
-
-  // 底部印章号
-  g.font = '20px monospace';
-  g.fillText('NO. 14   SHOWA ORCHARDS', 256, 198);
-
-  // 模拟老印泥斑驳擦除噪点（destination-out 轻微做旧）
-  g.globalCompositeOperation = 'destination-out';
-  let seed = 7731;
-  const next = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  for (let i = 0; i < 420; i++) {
-    const rx = next() * 512;
-    const ry = next() * 256;
-    const rw = 2 + next() * 14;
-    const rh = 1 + next() * 5;
-    g.fillStyle = `rgba(0,0,0,${0.18 + next() * 0.42})`;
-    g.fillRect(rx, ry, rw, rh);
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-
-  return new THREE.MeshStandardMaterial({
-    map: tex,
-    transparent: true,
-    opacity: 0.88,
-    roughness: 0.92,
-    metalness: 0.0,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-  });
-}
+import { GeometryBatcher, createRNG, cloneEmissiveMat } from './helpers.js';
 
 // =========================================================================
-// 1. 中古斗柜（整理箪笥：x 0.02->0.40, y 0->0.88, z 1.48->2.18）
+// 1. 胡桃木推拉栅格门矮边柜（x 0.02..0.40, z 1.38..2.22, y 0..0.80）
 // =========================================================================
 export function buildVintageChest(ctx, cfg, bookCollector) {
   const THREE = ctx.THREE;
@@ -89,204 +18,121 @@ export function buildVintageChest(ctx, cfg, bookCollector) {
 
   const c = cfg.chest;
   const { minX, maxX, topMaxX, minZ, maxZ, topMinZ, topMaxZ, height } = c;
-  const depth = maxX - minX;         // 0.38
-  const width = maxZ - minZ;         // 0.70
-  const centerX = (minX + maxX) / 2; // 0.21
-  const centerZ = (minZ + maxZ) / 2; // 1.83
-
-  const plinthH = 0.06;
-  const topT = 0.025; // y 0.855 -> 0.880
-  const bodyBottomY = plinthH;
+  const depth = maxX - minX;
+  const width = maxZ - minZ;
+  const centerZ = (minZ + maxZ) / 2;
+  const legH = c.legHeight ?? 0.12;
+  const bodyBottomY = legH;
+  const topT = 0.022;
   const bodyTopY = height - topT;
   const bodyH = bodyTopY - bodyBottomY;
   const bodyMidY = (bodyBottomY + bodyTopY) / 2;
+  const splitZ = c.splitZ ?? 1.80;
+  const wood = 'wood_golden_teak';
 
-  // 台輪（底座，内缩 1cm，y 0->0.06）
-  batch.addBox('wood_teak_brown', depth - 0.02, plinthH, width - 0.02, {
-    pos: [centerX, plinthH / 2, centerZ],
-    grain: 'z',
-    radius: 0.003,
-  });
-
-  // 柜体外壳：左右侧板、背板、底板与上横档（前部保留内凹阴影槽使抽屉缝清晰，且南上小抽屉可真实拉出）
-  const wallT = 0.018;
-  // 背板
-  batch.addBox('wood_teak_brown', wallT, bodyH, width, {
-    pos: [minX + wallT / 2, bodyMidY, centerZ],
-    grain: 'z',
-    radius: 0.003,
-  });
-  // 北/南侧板
-  batch.addBox('wood_teak_brown', depth - 0.006, bodyH, wallT, {
-    pos: [minX + (depth - 0.006) / 2, bodyMidY, minZ + wallT / 2],
-    grain: 'y',
-    radius: 0.004,
-  });
-  batch.addBox('wood_teak_brown', depth - 0.006, bodyH, wallT, {
-    pos: [minX + (depth - 0.006) / 2, bodyMidY, maxZ - wallT / 2],
-    grain: 'y',
-    radius: 0.004,
-  });
-  // 内部暗背箱体（避开南侧小抽屉位置，或退后到 x=0.385 以免遮挡抽屉拉出后的抽屉腔）
-  batch.addBox('wood_teak_brown', depth - 0.025, bodyH - 0.16, width - wallT * 2, {
-    pos: [minX + (depth - 0.025) / 2, bodyBottomY + (bodyH - 0.16) / 2, centerZ],
-    grain: 'z',
-    radius: 0.003,
-  });
-  // R1 小抽屉之间的中隔板 + 底横档
-  batch.addBox('wood_teak_brown', depth - 0.02, 0.155, 0.014, {
-    pos: [minX + (depth - 0.02) / 2, 0.77, 1.83],
-    grain: 'y',
-    radius: 0.003,
-  });
-  batch.addBox('wood_teak_brown', depth - 0.02, 0.012, width - wallT * 2, {
-    pos: [minX + (depth - 0.02) / 2, 0.695, centerZ],
-    grain: 'z',
-    radius: 0.002,
-  });
-
-  // 天板（前出 1.5cm 到 x=0.415，两侧各出 1.5cm 到 z=1.465..2.195，面取り倒角 6mm）
-  const topD = topMaxX - minX; // 0.395
-  const topW = topMaxZ - topMinZ; // 0.73
-  batch.addBox('wood_teak_brown', topD, topT, topW, {
-    pos: [minX + topD / 2, height - topT / 2, (topMinZ + topMaxZ) / 2],
-    grain: 'z',
-    radius: 0.006,
-  });
-
-  // 辅助：黑铁吊环拉手（7×3.5cm 背板 + 铆钉 + φ5cm 下垂铁环）
-  const addIronRingPull = (frontX, cy, cz) => {
-    // 背板（沿 Z 宽 7cm，沿 Y 高 3.5cm，厚 4mm）
-    batch.addBox('metal_black', 0.004, 0.035, 0.070, {
-      pos: [frontX + 0.002, cy, cz],
-      radius: 0.002,
-    });
-    // 两颗小铆钉点缀
-    for (const dz of [-0.024, 0.024]) {
-      batch.addCylinder('metal_black', 0.003, 0.003, 0.005, 8, {
-        pos: [frontX + 0.004, cy, cz + dz],
-        rot: [0, 0, Math.PI / 2],
-      });
+  // 4 条细收分圆木腿
+  const legInset = 0.032;
+  for (const lx of [minX + legInset, maxX - legInset]) {
+    for (const lz of [minZ + legInset, maxZ - legInset]) {
+      batch.addCylinder(wood, 0.016, 0.011, legH, 14, { pos: [lx, legH / 2, lz] });
     }
-    // 中央环座
-    batch.addCylinder('metal_black', 0.0065, 0.0075, 0.010, 12, {
-      pos: [frontX + 0.006, cy + 0.004, cz],
-      rot: [0, 0, Math.PI / 2],
-    });
-    // 下垂吊环（φ5cm -> radius 0.025，略微前倾自然垂挂）
-    batch.addTorus('metal_black', 0.024, 0.0032, 8, 22, {
-      pos: [frontX + 0.011, cy - 0.015, cz],
-      rot: [0, Math.PI / 2, -0.14],
-    });
-  };
-
-  // 天板前两角 L 形黑铁隅金具（5cm 经典箪笥包角）
-  for (const side of [-1, 1]) {
-    const cornerZ = side < 0 ? topMinZ : topMaxZ;
-    const zSign = side < 0 ? 1 : -1;
-    // 前沿 L 边
-    batch.addBox('metal_black', 0.004, topT + 0.002, 0.050, {
-      pos: [topMaxX + 0.001, height - topT / 2, cornerZ + zSign * 0.025],
-      radius: 0.0015,
-    });
-    // 侧沿 L 边
-    batch.addBox('metal_black', 0.050, topT + 0.002, 0.004, {
-      pos: [topMaxX - 0.025, height - topT / 2, cornerZ - zSign * 0.001],
-      radius: 0.0015,
-    });
-    // 顶面折边
-    batch.addBox('metal_black', 0.022, 0.003, 0.050, {
-      pos: [topMaxX - 0.011, height + 0.001, cornerZ + zSign * 0.025],
-      radius: 0.001,
-    });
-    batch.addBox('metal_black', 0.050, 0.003, 0.022, {
-      pos: [topMaxX - 0.025, height + 0.001, cornerZ + zSign * 0.011],
-      radius: 0.001,
-    });
-    // 柜身下角黑铁小隅金具（呼应顶部五金，强化昭和箪笥韵味）
-    batch.addBox('metal_black', 0.004, 0.044, 0.044, {
-      pos: [maxX - 0.001, bodyBottomY + 0.024, (side < 0 ? minZ : maxZ) + zSign * 0.022],
-      radius: 0.0015,
-    });
   }
 
-  // --- 抽屉排布（上小下大，前平面 x=0.405） ---
+  // 柜体外壳
+  const wallT = 0.016;
+  batch.addBox(wood, wallT, bodyH, width, {
+    pos: [minX + wallT / 2, bodyMidY, centerZ], grain: 'z', radius: 0.003,
+  });
+  for (const sz of [minZ + wallT / 2, maxZ - wallT / 2]) {
+    batch.addBox(wood, depth - 0.004, bodyH, wallT, {
+      pos: [minX + (depth - 0.004) / 2, bodyMidY, sz], grain: 'y', radius: 0.004,
+    });
+  }
+  batch.addBox(wood, depth - 0.004, 0.014, width - wallT * 2, {
+    pos: [minX + (depth - 0.004) / 2, bodyBottomY + 0.007, centerZ], grain: 'z', radius: 0.003,
+  });
+  batch.addBox(wood, depth - 0.004, bodyH - 0.014, 0.014, {
+    pos: [minX + (depth - 0.004) / 2, bodyBottomY + 0.014 + (bodyH - 0.014) / 2, splitZ],
+    grain: 'y', radius: 0.003,
+  });
+
+  // 天板
+  const topD = topMaxX - minX;
+  const topW = topMaxZ - topMinZ;
+  batch.addBox(wood, topD, topT, topW, {
+    pos: [minX + topD / 2, height - topT / 2, (topMinZ + topMaxZ) / 2],
+    grain: 'z', radius: 0.006,
+  });
+
+  // --- 北半：竖向细格栅推拉门 ---
+  const slatBay = c.slatBay ?? { minZ, maxZ: splitZ };
+  const slatZ0 = slatBay.minZ + wallT + 0.006;
+  const slatZ1 = slatBay.maxZ - 0.006;
+  const slatSpan = slatZ1 - slatZ0;
+  const slatCount = 12;
+  const slatW = 0.014;
+  const slatGap = (slatSpan - slatCount * slatW) / (slatCount - 1);
+  const slatFrontX = maxX - 0.006;
+  const slatY0 = bodyBottomY + 0.020;
+  const slatY1 = bodyTopY - 0.020;
+  const slatH = slatY1 - slatY0;
+  const slatMidY = (slatY0 + slatY1) / 2;
+
+  batch.addBox(wood, 0.014, 0.018, slatSpan + 0.012, {
+    pos: [slatFrontX, slatY1 + 0.009, (slatZ0 + slatZ1) / 2], grain: 'z', radius: 0.003,
+  });
+  batch.addBox(wood, 0.014, 0.018, slatSpan + 0.012, {
+    pos: [slatFrontX, slatY0 - 0.009, (slatZ0 + slatZ1) / 2], grain: 'z', radius: 0.003,
+  });
+  for (const sz of [slatZ0 - 0.006, slatZ1 + 0.006]) {
+    batch.addBox(wood, 0.014, slatH + 0.036, 0.012, {
+      pos: [slatFrontX, slatMidY, sz], grain: 'y', radius: 0.003,
+    });
+  }
+  for (let i = 0; i < slatCount; i++) {
+    const sz = slatZ0 + slatW / 2 + i * (slatW + slatGap);
+    batch.addBox(wood, 0.010, slatH, slatW, {
+      pos: [slatFrontX - 0.002, slatMidY, sz], grain: 'y', radius: 0.0025,
+    });
+  }
+  batch.addBox(wood, 0.006, 0.090, 0.010, {
+    pos: [slatFrontX + 0.004, slatMidY, slatZ1 - 0.030], grain: 'y', radius: 0.002,
+  });
+
+  // --- 南半：4 层简约平抽屉 ---
+  const drawerBay = c.drawerBay ?? { minZ: splitZ, maxZ, count: 4 };
+  const dCount = drawerBay.count;
+  const dZ0 = drawerBay.minZ + 0.008;
+  const dZ1 = drawerBay.maxZ - 0.008;
+  const dW = dZ1 - dZ0;
+  const dMidZ = (dZ0 + dZ1) / 2;
+  const dAreaY0 = bodyBottomY + 0.018;
+  const dAreaY1 = bodyTopY - 0.018;
+  const dGap = 0.008;
+  const dH = (dAreaY1 - dAreaY0 - dGap * (dCount - 1)) / dCount;
   const panelT = 0.016;
-  const closedFrontX = 0.405;
-  const closedCenterX = closedFrontX - panelT / 2;
+  const frontX = maxX - 0.004;
+  const panelCX = frontX - panelT / 2;
 
-  // R1 北侧小抽屉（闭合）：y 0.700->0.840, z 1.495->1.825
-  batch.addBox('wood_teak_brown', panelT, 0.140, 0.330, {
-    pos: [closedCenterX, 0.770, 1.660],
-    grain: 'z',
-    radius: 0.004,
-  });
-  addIronRingPull(closedFrontX, 0.770, 1.660);
-
-  // R1 南侧小抽屉（拉出 3.5cm 制造生活痕迹！含完整真实侧板与底板）：y 0.700->0.840, z 1.835->2.165
-  const pullOut = 0.035;
-  const openFrontX = closedFrontX + pullOut;
-  const r1SouthMidZ = 2.000;
-  const r1SouthW = 0.330;
-  const r1SouthH = 0.140;
-  // 面板
-  batch.addBox('wood_teak_brown', panelT, r1SouthH, r1SouthW, {
-    pos: [openFrontX - panelT / 2, 0.770, r1SouthMidZ],
-    grain: 'z',
-    radius: 0.004,
-  });
-  // 拉出抽屉的左右侧帮与底板（略低矮内缩，露出抽屉内侧老杉木/桐木感）
-  const boxD = 0.24;
-  const boxX = openFrontX - panelT - boxD / 2;
-  for (const side of [-1, 1]) {
-    batch.addBox('wood_aged_cedar', boxD, r1SouthH - 0.022, 0.011, {
-      pos: [boxX, 0.764, r1SouthMidZ + side * (r1SouthW / 2 - 0.010)],
-      grain: 'x',
-      radius: 0.002,
+  for (let i = 0; i < dCount; i++) {
+    const dy0 = dAreaY0 + i * (dH + dGap);
+    const dy = dy0 + dH / 2;
+    batch.addBox(wood, panelT, dH, dW, {
+      pos: [panelCX, dy, dMidZ], grain: 'z', radius: 0.004,
+    });
+    batch.addBox(wood, 0.008, 0.014, 0.130, {
+      pos: [frontX - 0.002, dy + dH / 2 - 0.022, dMidZ], grain: 'z', radius: 0.003,
+    });
+    batch.addBox('wood_teak_brown', 0.004, 0.010, 0.118, {
+      pos: [frontX - 0.006, dy + dH / 2 - 0.022, dMidZ], grain: 'z', radius: 0.002,
     });
   }
-  batch.addBox('wood_aged_cedar', boxD, 0.010, r1SouthW - 0.022, {
-    pos: [boxX, 0.708, r1SouthMidZ],
-    grain: 'z',
-    radius: 0.002,
-  });
-  // 抽屉内露出一角牛皮纸记事本，拉开更真实
-  batch.addBox('paper_kraft', 0.12, 0.012, 0.18, {
-    pos: [openFrontX - 0.08, 0.720, r1SouthMidZ - 0.02],
-    rot: [0, 0.08, 0],
-    radius: 0.002,
-  });
-  addIronRingPull(openFrontX, 0.770, r1SouthMidZ);
 
-  // R2 / R3 / R4 三个长抽屉（上小下大：高 0.165 / 0.185 / 0.250）
-  const longDrawers = [
-    { y0: 0.525, y1: 0.690 },
-    { y0: 0.330, y1: 0.515 },
-    { y0: 0.070, y1: 0.320 },
-  ];
-  for (const d of longDrawers) {
-    const dh = d.y1 - d.y0;
-    const dy = (d.y0 + d.y1) / 2;
-    batch.addBox('wood_teak_brown', panelT, dh, 0.670, {
-      pos: [closedCenterX, dy, centerZ],
-      grain: 'z',
-      radius: 0.004,
-    });
-    addIronRingPull(closedFrontX, dy, 1.66);
-    addIronRingPull(closedFrontX, dy, 2.00);
-  }
-
-  // 斗柜顶面两本平放旧书（z 1.92->2.06，顶面精确到 y=0.94 供 softgoods 放飴釉小杯）
+  // 顶面 2 本平放画册
   if (bookCollector) {
     bookCollector.addHorizontalStack({
-      x: 0.22,
-      yBottom: height,
-      z: 1.99,
-      count: 2,
-      baseLength: 0.15,
-      baseDepth: 0.21,
-      yaw: 0.06,
-      rng,
+      x: 0.21, yBottom: height, z: 2.05, count: 2,
+      baseLength: 0.15, baseDepth: 0.21, yaw: 0.05, rng,
       exactTotalHeight: 0.060,
     });
   }
@@ -296,7 +142,7 @@ export function buildVintageChest(ctx, cfg, bookCollector) {
 }
 
 // =========================================================================
-// 2. 中古栎木梯形细柱层架（x 0.02->0.41, y 0->1.70, z 2.22->3.02，参考 6ef79…jpg）
+// 2. 黑铁细框背光高展示架 + 双格玻璃门二次元美少女手办龛
 // =========================================================================
 export function buildLadderShelf(ctx, cfg, bookCollector) {
   const THREE = ctx.THREE;
@@ -307,491 +153,347 @@ export function buildLadderShelf(ctx, cfg, bookCollector) {
   const rng = createRNG(33202);
 
   const ls = cfg.ladderShelf;
-  const { minZ, maxZ, height, shelfYs, shelfFrontXs } = ls;
-  const centerZ = (minZ + maxZ) / 2; // 2.62
-  const legH = 1.678;
+  const { minX, maxX, minZ, maxZ, height, shelfYs } = ls;
+  const depth = maxX - minX;
+  const width = maxZ - minZ;
+  const centerX = (minX + maxX) / 2;
+  const centerZ = (minZ + maxZ) / 2;
+  const frameS = ls.frameSize ?? 0.018;
+  const shelfT = ls.shelfThickness ?? 0.018;
+  const wood = 'wood_golden_teak';
+  const iron = 'metal_black';
 
-  // 辅助：放置从点 p0 到点 p1 的圆柱或方柱
-  const addSegmentBetween = (matKey, p0, p1, radius, isBox = false, boxSize = 0.030) => {
-    const v0 = new THREE.Vector3(p0[0], p0[1], p0[2]);
-    const v1 = new THREE.Vector3(p1[0], p1[1], p1[2]);
-    const dir = new THREE.Vector3().subVectors(v1, v0);
-    const len = dir.length();
-    const mid = new THREE.Vector3().addVectors(v0, v1).multiplyScalar(0.5);
-    const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
-    const mat4 = new THREE.Matrix4().compose(mid, quat, new THREE.Vector3(1, 1, 1));
-    if (isBox) {
-      batch.addBox(matKey, boxSize, len, boxSize, { matrix: mat4, grain: 'y', radius: 0.005 });
-    } else {
-      batch.addCylinder(matKey, radius, radius, len, 12, { matrix: mat4 });
-    }
-  };
-
-  // 后腿 ×2（贴墙竖直，x 0.025->0.055，中心 x=0.040）与前腿 ×2（A 字后倾，脚中心 0.385 -> 顶中心 0.250）
-  const legZs = [2.255, 2.985];
-  const rearX = 0.040;
-  const frontXBot = 0.385;
-  const frontXTop = 0.250;
-  const frontXAtY = (y) => frontXBot + ((frontXTop - frontXBot) / legH) * y;
-
-  for (const lz of legZs) {
-    // 后立柱（竖直 30×30mm 圆角）
-    batch.addBox('wood_oak_natural', 0.030, legH, 0.030, {
-      pos: [rearX, legH / 2, lz],
-      grain: 'y',
-      radius: 0.005,
-    });
-    // 前立柱（明显 A 字后倾，底 0.385 -> 顶 0.250）
-    addSegmentBetween('wood_oak_natural', [frontXBot, 0.004, lz], [frontXTop, legH, lz], 0.015, true, 0.030);
-
-    // 每侧 3 根 φ16mm 细圆柱（位于前后腿间 1/4、1/2、3/4 处，y 0.12->1.678，扇形呼应梯形轮廓）
-    const yStart = 0.12;
-    const yEnd = legH;
-    for (const t of [0.25, 0.5, 0.75]) {
-      const xb = rearX + (frontXAtY(yStart) - rearX) * t;
-      const xt = rearX + (frontXAtY(yEnd) - rearX) * t;
-      addSegmentBetween('wood_oak_natural', [xb, yStart, lz], [xt, yEnd, lz], 0.008, false);
-    }
-
-    // 每层侧面承重横档（连接前后腿）
-    for (let i = 0; i < shelfYs.length; i++) {
-      const sy = shelfYs[i] - 0.022;
-      const fx = frontXAtY(sy);
-      const barLen = fx - rearX;
-      batch.addBox('wood_oak_natural', barLen, 0.020, 0.020, {
-        pos: [rearX + barLen / 2, sy - 0.008, lz],
-        grain: 'x',
-        radius: 0.003,
+  // 黑铁方管框架
+  const postXs = [minX + frameS / 2, maxX - frameS / 2];
+  const postZs = [minZ + frameS / 2, maxZ - frameS / 2];
+  for (const px of postXs) {
+    for (const pz of postZs) {
+      batch.addBox(iron, frameS, height, frameS, {
+        pos: [px, height / 2, pz], grain: 'y', radius: 0.003,
       });
     }
   }
-
-  // 4 块层板 S0/S1/S2/S3（厚 2.2cm，顶面 y=0.12/0.50/0.88/1.26，前缘随前腿斜线内收）
-  const shelfT = 0.022;
-  const shelfW = 2.995 - 2.245; // 0.75
-  for (let i = 0; i < shelfYs.length; i++) {
-    const sy = shelfYs[i];
-    const fx = shelfFrontXs[i];
-    const d = fx - 0.030;
-    batch.addBox('wood_oak_natural', d, shelfT, shelfW, {
-      pos: [0.030 + d / 2, sy - shelfT / 2, centerZ],
-      grain: 'z',
-      radius: 0.0045,
+  for (const pz of postZs) {
+    batch.addBox(iron, depth, frameS, frameS, {
+      pos: [centerX, height - frameS / 2, pz], grain: 'x', radius: 0.003,
+    });
+  }
+  for (const px of postXs) {
+    batch.addBox(iron, frameS, frameS, width, {
+      pos: [px, height - frameS / 2, centerZ], grain: 'z', radius: 0.003,
+    });
+  }
+  for (const pz of postZs) {
+    batch.addBox(iron, depth, frameS, frameS, {
+      pos: [centerX, frameS / 2, pz], grain: 'x', radius: 0.003,
     });
   }
 
-  // 顶板（y 1.678->1.700，x 0.02->0.28，z 2.22->3.02 两端各出 2cm）
-  batch.addBox('wood_oak_natural', 0.26, 0.022, maxZ - minZ, {
-    pos: [0.02 + 0.13, height - 0.011, centerZ],
-    grain: 'z',
-    radius: 0.005,
-  });
-
-  // --- 层架昭和日杂陈设（下密上疏，每层留白 ≥ 30%，零白色塑料盒，见 §6.2） ---
-  const [Y0, Y1, Y2, Y3] = shelfYs; // 0.12, 0.50, 0.88, 1.26
-
-  // S0 (y=0.12, ~85%): 3 本大开本画册平放 + 藤编筐 + 几张黑胶斜靠
-  if (bookCollector) {
-    bookCollector.addHorizontalStack({
-      x: 0.21,
-      yBottom: Y0,
-      z: 2.38,
-      count: 3,
-      baseLength: 0.25,
-      baseDepth: 0.28,
-      yaw: 0.04,
-      rng,
+  // 5 层胡桃木层板
+  const shelfD = depth - frameS * 2 - 0.004;
+  const shelfW = width - frameS * 2 - 0.004;
+  for (const sy of shelfYs) {
+    batch.addBox(wood, shelfD, shelfT, shelfW, {
+      pos: [centerX, sy - shelfT / 2, centerZ], grain: 'z', radius: 0.0045,
     });
   }
-  // 藤编筐（0.28深 × 0.22高 × 0.30宽）
-  batch.addBox('rattan_weave', 0.28, 0.21, 0.29, {
-    pos: [0.21, Y0 + 0.105, 2.67],
-    radius: 0.014,
+
+  // 暖光 LED 隐藏灯条
+  const ledMat = cloneEmissiveMat(ctx, 'washi_paper', 0xffd9a0, 0.0);
+  ledMat.name = 'shelf_led_strip';
+  if (typeof ctx.addEmissive === 'function') {
+    ctx.addEmissive('shelfLight', ledMat, { day: 0, dusk: 1.4, night: 2.4 });
+  }
+  const ledYs = [0.80, 1.22, 1.64];
+  const ledGroup = new THREE.Group();
+  ledGroup.name = 'shelf_led_strip';
+  ledGroup.userData.skipMerge = true;
+  for (const ly of ledYs) {
+    const g = new THREE.BoxGeometry(shelfD * 0.72, 0.006, 0.020);
+    const m = new THREE.Mesh(g, ledMat);
+    m.position.set(centerX, ly, centerZ);
+    m.castShadow = false;
+    m.receiveShadow = false;
+    ledGroup.add(m);
+  }
+  group.add(ledGroup);
+
+  if (typeof ctx.addAnchor === 'function') {
+    ctx.addAnchor('shelfLight', new THREE.Vector3(0.24, 1.38, 2.79));
+    ctx.addAnchor('figureLight', new THREE.Vector3(0.24, 1.18, 2.79));
+  }
+
+  // --- 中层双格玻璃门手办龛 ---
+  const cubby = ls.figureCubby ?? { bottomY: 0.82, topY: 1.24 };
+  const cubbyY0 = cubby.bottomY;
+  const cubbyY1 = cubby.topY;
+  const cubbyH = cubbyY1 - cubbyY0;
+  const cubbyMidY = (cubbyY0 + cubbyY1) / 2;
+  const cubbyX0 = minX + frameS + 0.004;
+  const cubbyX1 = maxX - frameS - 0.004;
+  const cubbyD = cubbyX1 - cubbyX0;
+  const cubbyCX = (cubbyX0 + cubbyX1) / 2;
+  const cubbyZ0 = minZ + frameS + 0.004;
+  const cubbyZ1 = maxZ - frameS - 0.004;
+  const cubbyW = cubbyZ1 - cubbyZ0;
+  const cubbyCZ = (cubbyZ0 + cubbyZ1) / 2;
+  const cubbyMat = ls.cubbyMatKey ?? 'wood_teak_brown';
+
+  batch.addBox(cubbyMat, 0.012, cubbyH, cubbyW, {
+    pos: [cubbyX0 + 0.006, cubbyMidY, cubbyCZ], grain: 'z', radius: 0.002,
   });
-  batch.addBox('rattan_weave', 0.288, 0.018, 0.298, {
-    pos: [0.21, Y0 + 0.205, 2.67],
-    radius: 0.007,
+  for (const sz of [cubbyZ0 + 0.006, cubbyZ1 - 0.006]) {
+    batch.addBox(cubbyMat, cubbyD, cubbyH, 0.012, {
+      pos: [cubbyCX, cubbyMidY, sz], grain: 'y', radius: 0.002,
+    });
+  }
+  batch.addBox(cubbyMat, cubbyD, cubbyH, 0.012, {
+    pos: [cubbyCX, cubbyMidY, cubbyCZ], grain: 'y', radius: 0.002,
   });
-  // 5 张复古黑胶唱片斜靠南端细柱（牛皮/藍染/橄榄/柚木色封套）
+  batch.addBox(cubbyMat, cubbyD, 0.010, cubbyW, {
+    pos: [cubbyCX, cubbyY1 - 0.005, cubbyCZ], grain: 'z', radius: 0.002,
+  });
+  batch.addBox(cubbyMat, cubbyD, 0.010, cubbyW, {
+    pos: [cubbyCX, cubbyY0 + 0.005, cubbyCZ], grain: 'z', radius: 0.002,
+  });
+
+  // 两扇极细胡桃木框超白玻璃门
+  const doorX = cubbyX1 - 0.004;
+  const doorFrameT = 0.010;
+  const doorH = cubbyH - 0.014;
+  const doorMidY = cubbyMidY;
+  const halfW = (cubbyW - 0.012) / 2;
+  for (const side of [-1, 1]) {
+    const dz = cubbyCZ + side * (halfW / 2 + 0.003);
+    batch.addBox('glass_clear', 0.004, doorH - doorFrameT * 2, halfW - doorFrameT * 2, {
+      pos: [doorX, doorMidY, dz], radius: 0.001,
+    });
+    batch.addBox(wood, 0.008, doorFrameT, halfW, {
+      pos: [doorX, doorMidY + doorH / 2 - doorFrameT / 2, dz], grain: 'z', radius: 0.002,
+    });
+    batch.addBox(wood, 0.008, doorFrameT, halfW, {
+      pos: [doorX, doorMidY - doorH / 2 + doorFrameT / 2, dz], grain: 'z', radius: 0.002,
+    });
+    for (const fz of [dz - halfW / 2 + doorFrameT / 2, dz + halfW / 2 - doorFrameT / 2]) {
+      batch.addBox(wood, 0.008, doorH, doorFrameT, {
+        pos: [doorX, doorMidY, fz], grain: 'y', radius: 0.002,
+      });
+    }
+    batch.addSphere('metal_brass', 0.006, 10, 8, {
+      pos: [doorX + 0.008, doorMidY, cubbyCZ + side * 0.020],
+    });
+  }
+
+  // --- 3 尊二次元美少女比例手办 ---
+  const figureGroup = new THREE.Group();
+  figureGroup.name = 'anime_figure_group';
+  figureGroup.userData.skipMerge = true;
+
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf6ddd0, roughness: 0.62, metalness: 0.0 });
+  const baseMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff, roughness: 0.15, metalness: 0.0, transparent: true, opacity: 0.35,
+  });
+
+  const buildFigure = (opts) => {
+    const fg = new THREE.Group();
+    const { hairColor, dressColor, hairStyle, height: fh } = opts;
+    const hairMat = new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.55, metalness: 0.05 });
+    const dressMat = new THREE.MeshStandardMaterial({ color: dressColor, roughness: 0.68, metalness: 0.0 });
+    const sockMat = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.7, metalness: 0.0 });
+    const s = fh / 0.24;
+
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.036 * s, 0.040 * s, 0.008 * s, 20), baseMat);
+    base.position.y = 0.004 * s;
+    fg.add(base);
+
+    for (const side of [-1, 1]) {
+      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.0065 * s, 0.062 * s, 4, 8), skinMat);
+      leg.position.set(side * 0.013 * s, 0.048 * s, 0);
+      fg.add(leg);
+      const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.0072 * s, 0.0068 * s, 0.030 * s, 10), sockMat);
+      sock.position.set(side * 0.013 * s, 0.030 * s, 0);
+      fg.add(sock);
+    }
+
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.020 * s, 0.034 * s, 0.040 * s, 14, 1, true), dressMat);
+    skirt.position.y = 0.092 * s;
+    fg.add(skirt);
+    const skirtHem = new THREE.Mesh(new THREE.TorusGeometry(0.034 * s, 0.0035 * s, 6, 16), dressMat);
+    skirtHem.rotation.x = Math.PI / 2;
+    skirtHem.position.y = 0.072 * s;
+    fg.add(skirtHem);
+
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.017 * s, 0.020 * s, 0.048 * s, 12), dressMat);
+    torso.position.y = 0.136 * s;
+    fg.add(torso);
+
+    for (const side of [-1, 1]) {
+      const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.0055 * s, 0.040 * s, 4, 8), skinMat);
+      arm.position.set(side * 0.026 * s, 0.140 * s, 0);
+      arm.rotation.z = side * 0.55;
+      fg.add(arm);
+    }
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.021 * s, 16, 12), skinMat);
+    head.position.y = 0.180 * s;
+    fg.add(head);
+
+    const hairCap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.023 * s, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62),
+      hairMat
+    );
+    hairCap.position.y = 0.184 * s;
+    fg.add(hairCap);
+
+    if (hairStyle === 'twintail') {
+      for (const side of [-1, 1]) {
+        const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.008 * s, 0.070 * s, 4, 8), hairMat);
+        tail.position.set(side * 0.030 * s, 0.150 * s, -0.006 * s);
+        tail.rotation.z = side * 0.35;
+        tail.rotation.x = 0.25;
+        fg.add(tail);
+      }
+    } else if (hairStyle === 'long') {
+      const back = new THREE.Mesh(new THREE.CapsuleGeometry(0.014 * s, 0.090 * s, 4, 10), hairMat);
+      back.position.set(0, 0.130 * s, -0.014 * s);
+      fg.add(back);
+      for (const side of [-1, 1]) {
+        const strand = new THREE.Mesh(new THREE.CapsuleGeometry(0.007 * s, 0.060 * s, 4, 8), hairMat);
+        strand.position.set(side * 0.020 * s, 0.150 * s, -0.004 * s);
+        strand.rotation.z = side * 0.18;
+        fg.add(strand);
+      }
+    } else {
+      const back = new THREE.Mesh(new THREE.CapsuleGeometry(0.015 * s, 0.100 * s, 4, 10), hairMat);
+      back.position.set(0, 0.126 * s, -0.016 * s);
+      fg.add(back);
+      for (const side of [-1, 1]) {
+        const strand = new THREE.Mesh(new THREE.CapsuleGeometry(0.008 * s, 0.075 * s, 4, 8), hairMat);
+        strand.position.set(side * 0.022 * s, 0.146 * s, -0.006 * s);
+        strand.rotation.z = side * 0.22;
+        fg.add(strand);
+      }
+    }
+
+    fg.traverse((o) => {
+      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+    });
+    return fg;
+  };
+
+  const figSpecs = [
+    { hairColor: 0xf2b8c6, dressColor: 0xfaf6f0, hairStyle: 'twintail', height: 0.235, z: cubbyCZ - 0.22 },
+    { hairColor: 0x454f86, dressColor: 0x2b2f4a, hairStyle: 'long', height: 0.245, z: cubbyCZ },
+    { hairColor: 0xe8e6ee, dressColor: 0xd8e4f0, hairStyle: 'silver', height: 0.240, z: cubbyCZ + 0.22 },
+  ];
+  for (const spec of figSpecs) {
+    const fig = buildFigure(spec);
+    fig.position.set(cubbyCX - 0.02, cubbyY0 + 0.010, spec.z);
+    fig.rotation.y = Math.PI * 0.5;
+    figureGroup.add(fig);
+  }
+  group.add(figureGroup);
+
+  // --- 底层 (y=0.08)：藤编筐 + 黑胶唱片 ---
+  const Y0 = shelfYs[0];
+  for (const bz of [2.48, 2.78]) {
+    batch.addBox('rattan_weave', 0.26, 0.20, 0.26, {
+      pos: [centerX, Y0 + 0.10, bz], radius: 0.014,
+    });
+    batch.addBox('rattan_weave', 0.268, 0.016, 0.268, {
+      pos: [centerX, Y0 + 0.196, bz], radius: 0.007,
+    });
+  }
   const lpMats = ['paper_kraft', 'fabric_indigo', 'wood_honey', 'fabric_olive', 'wood_teak_brown'];
   for (let i = 0; i < lpMats.length; i++) {
     const tilt = 0.14 + i * 0.018;
-    const zBase = 2.86 + i * 0.016;
-    batch.addBox(lpMats[i], 0.305, 0.305, 0.006, {
-      pos: [0.21, Y0 + 0.152 * Math.cos(tilt), zBase],
-      rot: [tilt, 0, 0],
-      radius: 0.0015,
+    const zBase = 3.02 + i * 0.014;
+    batch.addBox(lpMats[i], 0.28, 0.28, 0.006, {
+      pos: [centerX, Y0 + 0.142 * Math.cos(tilt), zBase],
+      rot: [tilt, 0, 0], radius: 0.0015,
     });
   }
 
-  // S1 (y=0.50, ~70%): 一排竖放旧书（约 22 本）+ 黄铜书立 + 1 件白瓷小物（右侧留白呼吸）
-  let bookEndZ = 2.74;
+  // --- 二层 (y=0.44)：漫画书排 + 游戏手柄 ---
+  const Y1 = shelfYs[1];
   if (bookCollector) {
-    bookEndZ = bookCollector.addWestShelfRow({
-      xBack: 0.05,
-      xFront: 0.33,
-      yBottom: Y1,
-      zStart: 2.27,
-      zEnd: 2.74,
-      minHeight: 0.17,
-      maxHeight: 0.26,
-      rng,
-      allowStack: false,
-      allowLean: false,
-      maxCount: 23,
-    });
-  }
-  // L 形复古黄铜书立（紧靠书排南端）
-  const beZ = Math.min(2.76, bookEndZ + 0.008);
-  batch.addBox('metal_brass', 0.13, 0.145, 0.004, { pos: [0.20, Y1 + 0.073, beZ], radius: 0.001 });
-  batch.addBox('metal_brass', 0.13, 0.004, 0.065, { pos: [0.20, Y1 + 0.002, beZ + 0.032], radius: 0.001 });
-  // 1 件小巧白瓷壶/器皿（右侧留白区 z ≈ 2.89）
-  batch.addSphere('ceramic_white', 0.044, 16, 12, {
-    pos: [0.20, Y1 + 0.044, 2.89],
-    scale: [1.0, 1.12, 1.0],
-  });
-  batch.addCylinder('ceramic_white', 0.020, 0.026, 0.038, 14, {
-    pos: [0.20, Y1 + 0.102, 2.89],
-  });
-
-  // S2 (y=0.88, ~50%): V1 复古双反相机（改黄铜镜环）+ 唯一 1 个小亚克力手办盒（南侧留空给 softgoods 多肉盆）
-  {
-    // 复古双反相机（z = 2.38）
-    const cx = 0.19;
-    const cz = 2.38;
-    batch.addBox('metal_black', 0.095, 0.155, 0.095, { pos: [cx, Y2 + 0.0775, cz], radius: 0.006 });
-    batch.addBox('metal_brass', 0.099, 0.012, 0.099, { pos: [cx, Y2 + 0.156, cz], radius: 0.003 });
-    batch.addBox('metal_black', 0.080, 0.042, 0.080, { pos: [cx, Y2 + 0.180, cz], radius: 0.004 });
-    for (const ly of [0.056, 0.114]) {
-      batch.addCylinder('metal_brass', 0.024, 0.025, 0.022, 16, {
-        pos: [cx + 0.050, Y2 + ly, cz],
-        rot: [0, 0, Math.PI / 2],
-      });
-      batch.addCylinder('screen_black', 0.018, 0.018, 0.007, 14, {
-        pos: [cx + 0.061, Y2 + ly, cz],
-        rot: [0, 0, Math.PI / 2],
-      });
-    }
-    batch.addCylinder('metal_brass', 0.013, 0.013, 0.014, 12, {
-      pos: [cx, Y2 + 0.086, cz + 0.052],
-      rot: [Math.PI / 2, 0, 0],
+    bookCollector.addWestShelfRow({
+      xBack: 0.05, xFront: 0.33, yBottom: Y1,
+      zStart: 2.34, zEnd: 2.86,
+      minHeight: 0.17, maxHeight: 0.25, rng,
+      allowStack: false, allowLean: false, maxCount: 22,
     });
   }
   {
-    // 唯一 1 个小亚克力手办展示盒（z = 2.66，0.20深 × 0.22高 × 0.25宽，栎木底座）
-    const bx = 0.18;
-    const bz = 2.65;
-    const bD = 0.20;
-    const bH = 0.22;
-    const bW = 0.25;
-    batch.addBox('wood_oak_natural', bD, 0.012, bW, { pos: [bx, Y2 + 0.006, bz], radius: 0.003 });
-    const t = 0.0035;
-    batch.addBox('glass_clear', t, bH, bW, { pos: [bx + bD / 2, Y2 + bH / 2 + 0.01, bz], radius: 0.001 });
-    batch.addBox('glass_clear', bD, t, bW, { pos: [bx, Y2 + bH + 0.01, bz], radius: 0.001 });
-    batch.addBox('glass_clear', bD, bH, t, { pos: [bx, Y2 + bH / 2 + 0.01, bz - bW / 2], radius: 0.001 });
-    batch.addBox('glass_clear', bD, bH, t, { pos: [bx, Y2 + bH / 2 + 0.01, bz + bW / 2], radius: 0.001 });
-
-    // 盒内 2 只精致小潮玩：分叉鹿角小鹿 + 圆润白团子
-    const fy = Y2 + 0.012;
-    const dz = bz - 0.055;
-    batch.addGeo('fabric_indigo', new THREE.CapsuleGeometry(0.025, 0.030, 5, 10), { pos: [bx, fy + 0.044, dz], uvOffset: false });
-    batch.addSphere('wood_honey', 0.034, 14, 10, { pos: [bx, fy + 0.098, dz] });
+    const gx = centerX;
+    const gz = 3.02;
+    const gy = Y1 + 0.020;
+    batch.addBox('plastic_white', 0.10, 0.030, 0.16, { pos: [gx, gy, gz], radius: 0.012 });
+    batch.addBox('metal_black', 0.06, 0.012, 0.10, { pos: [gx, gy + 0.018, gz], radius: 0.005 });
     for (const side of [-1, 1]) {
-      batch.addCylinder('wood_teak_brown', 0.0035, 0.0045, 0.046, 8, {
-        pos: [bx, fy + 0.144, dz + side * 0.018],
-        rot: [side * -0.32, 0, 0],
+      batch.addCylinder('metal_black', 0.010, 0.010, 0.008, 12, {
+        pos: [gx + side * 0.030, gy + 0.022, gz - 0.030],
+        rot: [0, 0, Math.PI / 2],
       });
-      batch.addSphere('metal_black', 0.004, 8, 8, { pos: [bx + 0.031, fy + 0.104, dz + side * 0.013] });
-    }
-    const mz = bz + 0.055;
-    batch.addSphere('ceramic_white', 0.045, 14, 12, { pos: [bx, fy + 0.042, mz], scale: [0.92, 0.96, 1.04] });
-    for (const side of [-1, 1]) {
-      batch.addSphere('metal_black', 0.004, 8, 8, { pos: [bx + 0.038, fy + 0.054, mz + side * 0.014] });
     }
   }
 
-  // S3 (y=1.26, ~40%): 3 本平放旧书 + 一对传统木质小芥子人偶（こけし）+ 复古黄铜烛台
-  if (bookCollector) {
-    bookCollector.addHorizontalStack({
-      x: 0.17,
-      yBottom: Y3,
-      z: 2.39,
-      count: 3,
-      baseLength: 0.19,
-      baseDepth: 0.15,
-      yaw: 0.08,
-      rng,
-    });
-  }
-  // 一对传统木质小芥子（高低错落，z=2.62 & 2.69）
+  // --- 四层 (y=1.24)：一对小芥子 + 叠放画册 ---
+  const Y3 = shelfYs[3];
   const kokeshiList = [
-    { z: 2.61, h: 0.115, rTop: 0.019, rBot: 0.016, headR: 0.027, bandMat: 'ceramic_amber' },
-    { z: 2.69, h: 0.085, rTop: 0.016, rBot: 0.014, headR: 0.022, bandMat: 'fabric_indigo' },
+    { z: 2.62, h: 0.105, rTop: 0.018, rBot: 0.015, headR: 0.025, bandMat: 'ceramic_amber' },
+    { z: 2.70, h: 0.080, rTop: 0.015, rBot: 0.013, headR: 0.021, bandMat: 'fabric_indigo' },
   ];
   for (const k of kokeshiList) {
-    const kx = 0.18;
+    const kx = centerX;
     batch.addCylinder('wood_honey', k.rTop, k.rBot, k.h, 16, { pos: [kx, Y3 + k.h / 2, k.z] });
-    batch.addCylinder(k.bandMat, k.rTop + 0.001, k.rTop + 0.001, k.h * 0.24, 16, { pos: [kx, Y3 + k.h * 0.52, k.z] });
+    batch.addCylinder(k.bandMat, k.rTop + 0.001, k.rTop + 0.001, k.h * 0.24, 16, {
+      pos: [kx, Y3 + k.h * 0.52, k.z],
+    });
     batch.addSphere('wood_honey', k.headR, 14, 12, { pos: [kx, Y3 + k.h + k.headR * 0.82, k.z] });
-    // 齐刘海黑木发顶
     batch.addSphere('wood_teak_brown', k.headR * 1.03, 14, 10, {
       pos: [kx - 0.003, Y3 + k.h + k.headR * 0.90, k.z],
-      thetaStart: 0,
-      thetaLength: Math.PI * 0.48,
+      thetaStart: 0, thetaLength: Math.PI * 0.48,
     });
   }
-  // 复古黄铜烛台（z = 2.86）
-  {
-    const cx = 0.18;
-    const cz = 2.86;
-    batch.addCylinder('metal_brass', 0.044, 0.048, 0.009, 18, { pos: [cx, Y3 + 0.0045, cz] });
-    batch.addTorus('metal_brass', 0.016, 0.003, 8, 14, { pos: [cx, Y3 + 0.018, cz + 0.044], rot: [0, Math.PI / 2, 0] });
-    batch.addCylinder('metal_brass', 0.007, 0.011, 0.11, 14, { pos: [cx, Y3 + 0.062, cz] });
-    batch.addCylinder('metal_brass', 0.020, 0.014, 0.024, 14, { pos: [cx, Y3 + 0.125, cz] });
-    // 暖旧白短蜡烛
-    batch.addCylinder('washi_paper', 0.010, 0.010, 0.075, 12, { pos: [cx, Y3 + 0.165, cz] });
+  if (bookCollector) {
+    bookCollector.addHorizontalStack({
+      x: centerX, yBottom: Y3, z: 2.86, count: 2,
+      baseLength: 0.19, baseDepth: 0.15, yaw: 0.06, rng,
+    });
   }
+  // 浅陶碗（z=3.06）
+  batch.addCylinder('ceramic_white', 0.070, 0.045, 0.055, 20, {
+    pos: [centerX, Y3 + 0.0275, 3.06],
+  });
 
-  // 顶板 (y=1.70, ~30%): 北侧小木抽屉盒（0.12深×0.10高×0.18宽），南侧 z=2.70..2.98 完整留空给 softgoods 干花瓶！
-  {
-    const bx = 0.15;
-    const bz = 2.40;
-    const bw = 0.18;
-    const bh = 0.10;
-    const bd = 0.12;
-    batch.addBox('wood_teak_brown', bd, bh, bw, { pos: [bx, height + bh / 2, bz], grain: 'z', radius: 0.004 });
-    // 双层小抽屉面板 + 黄铜小拉钮
-    for (const dy of [0.026, 0.074]) {
-      batch.addBox('wood_golden_teak', 0.010, 0.040, bw - 0.018, {
-        pos: [bx + bd / 2 + 0.002, height + dy, bz],
-        grain: 'z',
-        radius: 0.0025,
-      });
-      batch.addSphere('metal_brass', 0.006, 10, 8, {
-        pos: [bx + bd / 2 + 0.010, height + dy, bz],
-      });
-    }
+  // --- 五层 (y=1.66)：少量画册 + 小摆件 ---
+  const Y4 = shelfYs[4];
+  if (bookCollector) {
+    bookCollector.addWestShelfRow({
+      xBack: 0.05, xFront: 0.33, yBottom: Y4,
+      zStart: 2.36, zEnd: 2.72,
+      minHeight: 0.16, maxHeight: 0.22, rng,
+      allowStack: false, allowLean: false, maxCount: 10,
+    });
   }
+  batch.addCylinder('ceramic_amber', 0.030, 0.038, 0.090, 16, {
+    pos: [centerX, Y4 + 0.045, 2.94],
+  });
+  batch.addSphere('ceramic_white', 0.032, 14, 12, {
+    pos: [centerX, Y4 + 0.032, 3.10],
+  });
 
   batch.commit(group, 'ladderShelf');
   return group;
 }
 
 // =========================================================================
-// 3. 旧杉木果箱堆叠（C1 果箱 + C2 藤编带盖筐 + C3 木壳真空管收音机）
-//    x 0.02->0.40, y 0->0.72, z 3.06->3.66
+// 3. buildCrateStack（V3 已删除旧杉木果箱堆叠，保留空 Group 导出）
 // =========================================================================
-export function buildCrateStack(ctx, cfg, bookCollector) {
+export function buildCrateStack(ctx, cfg) {
   const THREE = ctx.THREE;
   const group = new THREE.Group();
-  group.name = 'casework_crateStack';
-
-  const batch = new GeometryBatcher(ctx);
-  const rng = createRNG(33303);
-
-  const cs = cfg.crateStack;
-  const { minZ, maxZ } = cs; // 3.06 -> 3.66
-
-  // --- C1: 旧杉木果箱（x 0.02->0.38, y 0->0.30, z 3.06->3.66，开口朝 +X 屋内） ---
-  const cX0 = 0.02;
-  const cX1 = 0.38;
-  const cD = cX1 - cX0;          // 0.36
-  const cW = maxZ - minZ;        // 0.60
-  const cH = 0.30;
-  const cMidX = (cX0 + cX1) / 2; // 0.20
-  const cMidZ = (minZ + maxZ) / 2; // 3.36
-  const slatT = 0.015;
-
-  // 顶板与底板（各由 3 条宽 11cm 的旧杉木板带 1cm 透气缝组成，板厚 1.5cm）
-  const plankXOffsets = [-0.122, 0.0, 0.122];
-  for (const py of [slatT / 2, cH - slatT / 2]) {
-    for (const px of plankXOffsets) {
-      batch.addBox('wood_aged_cedar', 0.112, slatT, cW, {
-        pos: [cMidX + px, py, cMidZ],
-        grain: 'z',
-        radius: 0.003,
-      });
-    }
-  }
-  // 北、南两侧立面（各由 3 条横向板带缝构成，经典日式果箱条板结构）
-  const sidePlankYs = [0.052, 0.150, 0.248];
-  for (const sz of [minZ + slatT / 2, maxZ - slatT / 2]) {
-    for (const py of sidePlankYs) {
-      batch.addBox('wood_aged_cedar', cD, 0.088, slatT, {
-        pos: [cMidX, py, sz],
-        grain: 'x',
-        radius: 0.003,
-      });
-    }
-  }
-  // 背板（靠西墙，3 条横板带缝）
-  for (const py of sidePlankYs) {
-    batch.addBox('wood_aged_cedar', slatT, 0.088, cW - slatT * 2, {
-      pos: [cX0 + slatT / 2, py, cMidZ],
-      grain: 'z',
-      radius: 0.003,
-    });
-  }
-  // 4 根内部竖向加固角柱（苹果木箱标志性内角木条）
-  for (const cx of [cX0 + 0.028, cX1 - 0.020]) {
-    for (const cz of [minZ + 0.028, maxZ - 0.028]) {
-      batch.addBox('wood_aged_cedar', 0.024, cH - slatT * 2, 0.024, {
-        pos: [cx, cH / 2, cz],
-        grain: 'y',
-        radius: 0.0025,
-      });
-    }
-  }
-
-  // 外侧褪色砖红戳记「青森りんご」（印于朝向房间的北端面中条板 y=0.150 上，不悬空跨越板缝）
-  const stampMat = createAppleCrateStampMaterial(THREE);
-  const stampGeo = new THREE.PlaneGeometry(0.24, 0.078);
-  stampGeo.rotateY(Math.PI); // 朝向 -Z（北侧缝隙/门口方向可见）
-  const stampMesh = new THREE.Mesh(stampGeo, stampMat);
-  stampMesh.name = 'crate_aomori_stamp';
-  stampMesh.position.set(cMidX, 0.150, minZ - 0.0012);
-  group.add(stampMesh);
-
-  // 同步在果箱内背板中条板上印一处更浅的批次章（正对西墙观看时也能读出旧果箱韵味）
-  const innerStampGeo = new THREE.PlaneGeometry(0.24, 0.078);
-  innerStampGeo.rotateY(Math.PI / 2); // 朝向 +X
-  const innerStampMesh = new THREE.Mesh(innerStampGeo, stampMat);
-  innerStampMesh.name = 'crate_aomori_stamp_inner';
-  innerStampMesh.position.set(cX0 + slatT + 0.0012, 0.150, cMidZ + 0.12);
-  group.add(innerStampMesh);
-
-  // 果箱内部北半侧塞 6 本旧杂志/画册（南半侧留给 softgoods 放折好的藍染/条纹毯露出一角）
-  if (bookCollector) {
-    bookCollector.addWestShelfRow({
-      xBack: 0.05,
-      xFront: 0.34,
-      yBottom: slatT,
-      zStart: minZ + 0.045,
-      zEnd: minZ + 0.27,
-      minHeight: 0.20,
-      maxHeight: 0.25,
-      rng,
-      allowStack: false,
-      allowLean: true,
-      maxCount: 7,
-    });
-  }
-
-  // --- C2: 藤编带盖筐（x 0.04->0.37, y 0.30->0.52, z 3.10->3.56，rotY +3°） ---
-  {
-    const bMidX = 0.205;
-    const bMidZ = 3.33;
-    const bD = 0.33;
-    const bW = 0.46;
-    const bH = 0.22;
-    const rotY = (3 * Math.PI) / 180; // +3°
-
-    // 筐身
-    batch.addBox('rattan_weave', bD - 0.014, bH - 0.032, bW - 0.014, {
-      pos: [bMidX, 0.30 + (bH - 0.032) / 2, bMidZ],
-      rot: [0, rotY, 0],
-      radius: 0.016,
-    });
-    // 扣盖（略宽于筐身，顶面平整坐落在 y=0.52 承托收音机）
-    batch.addBox('rattan_weave', bD, 0.036, bW, {
-      pos: [bMidX, 0.52 - 0.018, bMidZ],
-      rot: [0, rotY, 0],
-      radius: 0.010,
-    });
-    // 正面小皮扣带（干邑旧皮 + 黄铜扣钉）
-    const frontX = bMidX + (bD / 2) * Math.cos(rotY);
-    const frontZ = bMidZ - (bD / 2) * Math.sin(rotY);
-    batch.addBox('leather_cognac', 0.008, 0.055, 0.022, {
-      pos: [frontX + 0.002, 0.485, frontZ],
-      rot: [0, rotY, 0],
-      radius: 0.002,
-    });
-    batch.addSphere('metal_brass', 0.005, 10, 8, {
-      pos: [frontX + 0.007, 0.474, frontZ],
-    });
-  }
-
-  // --- C3: 昭和木壳真空管收音机（x 0.08->0.27, y 0.52->0.72, z 3.16->3.48，朝向 +X） ---
-  {
-    const rx0 = 0.08;
-    const rx1 = 0.27;
-    const rz0 = 3.16;
-    const rz1 = 3.48;
-    const rD = rx1 - rx0;          // 0.19
-    const rW = rz1 - rz0;          // 0.32
-    const rH = 0.192;              // 含 8mm 小垫脚总高 0.20 (y 0.52->0.72)
-    const rMidX = (rx0 + rx1) / 2; // 0.175
-    const rMidZ = (rz0 + rz1) / 2; // 3.32
-    const baseY = 0.52;
-
-    // 4 颗矮橡胶/黑木支脚（8mm，牢牢坐实在藤盖 y=0.52 上）
-    for (const dx of [-0.065, 0.065]) {
-      for (const dz of [-0.125, 0.125]) {
-        batch.addCylinder('wood_teak_brown', 0.012, 0.010, 0.008, 12, {
-          pos: [rMidX + dx, baseY + 0.004, rMidZ + dz],
-        });
-      }
-    }
-
-    // 复古圆角深柚木机壳
-    batch.addBox('wood_teak_brown', rD, rH, rW, {
-      pos: [rMidX, baseY + 0.008 + rH / 2, rMidZ],
-      grain: 'z',
-      radius: 0.012,
-    });
-
-    // 正面左侧（北侧）复古燕麦色织物喇叭布罩 + 3 条黄铜细格栅
-    const faceX = rx1;
-    batch.addBox('fabric_linen_oat', 0.006, 0.128, 0.155, {
-      pos: [faceX - 0.001, baseY + 0.118, rMidZ - 0.056],
-      radius: 0.003,
-    });
-    batch.addFrame('metal_brass', 0.162, 0.136, 0.007, 0.005, {
-      pos: [faceX + 0.001, baseY + 0.118, rMidZ - 0.056],
-      faceAxis: 'x',
-      radius: 0.0015,
-    });
-    for (const dy of [-0.032, 0.0, 0.032]) {
-      batch.addBox('metal_brass', 0.004, 0.004, 0.152, {
-        pos: [faceX + 0.003, baseY + 0.118 + dy, rMidZ - 0.056],
-        radius: 0.001,
-      });
-    }
-
-    // 正面右侧（南侧）调频玻璃刻度窗（暖纸底 + 黄铜框 + 砖红指针 + 透明玻璃片）
-    const dialZ = rMidZ + 0.082;
-    const dialY = baseY + 0.132;
-    batch.addBox('washi_paper', 0.004, 0.072, 0.092, {
-      pos: [faceX - 0.001, dialY, dialZ],
-      radius: 0.002,
-    });
-    batch.addBox('metal_black', 0.005, 0.003, 0.074, {
-      pos: [faceX + 0.001, dialY + 0.008, dialZ],
-      radius: 0.001,
-    });
-    batch.addBox('ceramic_amber', 0.005, 0.052, 0.003, {
-      pos: [faceX + 0.002, dialY, dialZ + 0.012],
-      radius: 0.001,
-    });
-    batch.addFrame('metal_brass', 0.100, 0.080, 0.008, 0.005, {
-      pos: [faceX + 0.002, dialY, dialZ],
-      faceAxis: 'x',
-      radius: 0.0015,
-    });
-    batch.addBox('glass_clear', 0.003, 0.072, 0.092, {
-      pos: [faceX + 0.004, dialY, dialZ],
-      radius: 0.001,
-    });
-
-    // 底部 3 颗复古车制黄铜旋钮
-    for (const kz of [rMidZ - 0.085, rMidZ + 0.055, rMidZ + 0.108]) {
-      batch.addCylinder('metal_brass', 0.013, 0.015, 0.016, 16, {
-        pos: [faceX + 0.006, baseY + 0.046, kz],
-        rot: [0, 0, Math.PI / 2],
-      });
-    }
-  }
-
-  batch.commit(group, 'crateStack');
+  group.name = 'casework_crateStack_empty';
   return group;
 }

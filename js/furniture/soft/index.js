@@ -15,15 +15,23 @@ import { buildWestSoft } from './westSoft.js';
  * Safely merges static non-instanced shadow-casting meshes that share the exact
  * same material reference into one batched mesh per material (cuts ~30 draw calls
  * with zero visual change and preserves dynamic blinds, emissives, glass, and rug).
+ *
+ * V3: also skips any object flagged `userData.skipMerge === true` (or any of its
+ * descendants) as well as the dynamic gaming beanbag sofa and the custom-textured
+ * bed-foot poster art, so their per-frame animation / unique CanvasTexture survive.
  */
 function mergeStaticSharedMeshes(root, skipSet) {
   root.updateMatrixWorld(true);
   const buckets = new Map(); // material -> { cast, receive, meshes: [] }
 
+  const SKIP_NAMES = new Set(['gaming_beanbag_sofa', 'bed_foot_poster_art']);
+
   const isInsideSkip = (obj) => {
     let cur = obj;
     while (cur && cur !== root) {
       if (skipSet.has(cur)) return true;
+      if (cur.userData?.skipMerge === true) return true;
+      if (cur.name && SKIP_NAMES.has(cur.name)) return true;
       cur = cur.parent;
     }
     return false;
@@ -33,6 +41,8 @@ function mergeStaticSharedMeshes(root, skipSet) {
     if (!obj.isMesh || obj.isInstancedMesh) return;
     if (isInsideSkip(obj)) return;
     if (obj.userData?.noCastShadow) return;
+    if (obj.userData?.skipMerge === true) return;
+    if (obj.name && SKIP_NAMES.has(obj.name)) return;
     // Keep vertex-colored book_cover meshes batched separately from non-color meshes
     const hasColor = Boolean(obj.geometry?.attributes?.color);
     const mat = obj.material;
@@ -81,12 +91,13 @@ function mergeStaticSharedMeshes(root, skipSet) {
 }
 
 /**
- * Builds all V2 softgoods (bed + bedding, flush/inset animated wooden Venetian blinds,
- * bay window cushion & decor, vintage rug, rattan pendant & mushroom night lamp,
- * botanical plants, cork photo wall & zakka accents, East wardrobe-top zakka stacking,
- * and West wall chest lamp / art / indigo tapestry / dried flowers / succulent / crate cloth),
- * adds them to ctx.scene, sets shadow flags, batches static same-material meshes,
- * and registers colliders, anchors, emissives, and labels.
+ * Builds all V3 softgoods (1.35m high-leg slatted bed + bedding, flush/inset animated
+ * wooden Venetian blinds, bay window cushion & decor, vintage rug, rattan pendant &
+ * mushroom night lamp, botanical plants, cork photo wall & zakka accents, East
+ * wardrobe-top zakka stacking, West wall chest lamp / art / indigo tapestry / dried
+ * flowers / succulent, and the dynamic gaming beanbag sofa), adds them to ctx.scene,
+ * sets shadow flags, batches static same-material meshes, and registers colliders,
+ * anchors, emissives, and labels.
  */
 export function buildSoft(ctx) {
   const cfg = ctx.config?.soft || SOFT;
@@ -147,7 +158,9 @@ export function buildSoft(ctx) {
     }
   });
 
-  // Batch static same-material meshes across softgoods (exclude animated blinds & flat floor rug)
+  // Batch static same-material meshes across softgoods (exclude animated blinds,
+  // flat floor rug, the dynamic gaming beanbag sofa, and the custom-textured
+  // bed-foot poster art — the latter two are also protected by skipMerge flags).
   mergeStaticSharedMeshes(group, new Set([blindsApi.group, rugGroup]));
 
   group.userData.blinds = blindsApi;

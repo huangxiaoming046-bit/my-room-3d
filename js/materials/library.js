@@ -199,10 +199,10 @@ export function createMaterialLibrary(arg0, arg1, arg2, arg3, arg4) {
     'floor_teak',
     makePhysical(texFactory.getFloorPlanks(rc.floorTeak), {
       name: 'floor_teak',
-      normalScale: nScale(0.62),
-      specularIntensity: 0.70,
-      clearcoat: 0.10,
-      clearcoatRoughness: 0.48,
+      normalScale: nScale(0.30),
+      specularIntensity: 0.62,
+      clearcoat: 0.16,
+      clearcoatRoughness: 0.42,
       envMapIntensity: 0.85,
     })
   );
