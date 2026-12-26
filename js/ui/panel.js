@@ -1,5 +1,9 @@
 /**
- * 顶部导航栏、预设机位快捷栏与右侧悬浮/手机底部抽屉控制面板
+ * 顶部导航栏、预设机位快捷栏与右侧悬浮/手机底部抽屉控制面板 (V2)
+ * 严格遵循 设计方案-v2.md §5.4 分组与交互规范：
+ * 1. 光影氛围  2. 墙面方案  3. 窗与门（百叶位置、百叶升降 0-100+刻度 0.8s 动画、百叶角度、房门 0-85°）
+ * 4. 灯光（亮度 + 吊灯/床头灯/书桌灯/斗柜灯 4 胶囊，随氛围自动重置同步）
+ * 5. 视图辅助  6. 床品颜色  7. 柜体木色  8. 渲染画质  9. 截图  10. 默认折叠的操作说明
  */
 
 import { CAMERAS } from '../config/cameras.js';
@@ -10,12 +14,54 @@ const MOOD_LABELS = {
   night: '夜晚',
 };
 
+const LAMP_KEYS = ['pendant', 'nightLamp', 'deskLamp', 'chestLamp'];
+
+function clamp(v, min, max) {
+  return v < min ? min : v > max ? max : v;
+}
+
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+export function getDefaultLampsForMood(mood) {
+  if (mood === 'night') {
+    return { pendant: true, nightLamp: true, deskLamp: true, chestLamp: true };
+  }
+  if (mood === 'dusk') {
+    return { pendant: true, nightLamp: false, deskLamp: false, chestLamp: true };
+  }
+  return { pendant: false, nightLamp: false, deskLamp: false, chestLamp: false };
+}
+
+function formatBlindDrop(drop01) {
+  const pct = Math.round(clamp(Number(drop01 ?? 1), 0, 1) * 100);
+  if (pct <= 0) return '收起';
+  if (pct >= 100) return '全降';
+  if (Math.abs(pct - 50) <= 3) return '半降';
+  return `${pct}%`;
+}
+
+function formatDoorAngle(deg) {
+  const d = Math.round(clamp(Number(deg ?? 35), 0, 85));
+  if (d <= 0) return '关闭';
+  if (d >= 85) return '全开';
+  return `${d}°`;
+}
+
 export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}) {
   const camCfg = ctx.config.cameras || CAMERAS;
   const presets = camCfg.presets || CAMERAS.presets;
   const pal = ctx.config.palette || {};
 
-  // 读取床品与柜体木色可选项（优先使用 palette.js 定义的精确色卡）
+  // 确保 V2 state 字段安全就绪
+  if (!ctx.state.blindMount) ctx.state.blindMount = 'flush';
+  if (ctx.state.blindDrop === undefined) ctx.state.blindDrop = 1;
+  if (ctx.state.doorAngle === undefined) ctx.state.doorAngle = 35;
+  if (!ctx.state.lamps || typeof ctx.state.lamps !== 'object') {
+    ctx.state.lamps = getDefaultLampsForMood(ctx.state.mood || 'day');
+  }
+
   const beddingOptions = pal.overrides?.bedding?.options || [
     { id: 'olive', label: '橄榄绿', color: '#7D8458' },
     { id: 'oat', label: '燕麦色', color: '#D8CBB3' },
@@ -30,12 +76,22 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
   let activeBedding = pal.overrides?.bedding?.default || 'olive';
   let activeCabinet = pal.overrides?.cabinet?.default || 'golden_teak';
 
-  // 手机竖屏默认收起抽屉，避免遮挡 3D 房间主体；桌面默认展开右侧悬浮卡片
   const isSmallScreen = () => Boolean(ctx.isMobile || (window.innerWidth && window.innerWidth <= 768));
   let isCollapsed = isSmallScreen();
+  let isHintsOpen = false;
+
+  // 百叶升降刻度点击 0.8s 平滑过渡状态
+  let dropAnim = null;
 
   const roomW = ((ctx.config.room?.width ?? 2.77)).toFixed(2);
   const roomD = ((ctx.config.room?.depth ?? 4.35)).toFixed(2);
+
+  function buildSummaryText() {
+    const moodTxt = MOOD_LABELS[ctx.state.mood] || '白天';
+    const schemeTxt = `方案${ctx.state.wallScheme || 'A'}`;
+    const mountTxt = ctx.state.blindMount === 'inset' ? '百叶内嵌' : '百叶齐平';
+    return `${moodTxt} · ${schemeTxt} · ${mountTxt}`;
+  }
 
   // ==================== 1. 顶部栏（2D/3D 切换 + 环绕/漫游切换） ====================
   const topbar = document.createElement('header');
@@ -68,7 +124,10 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
     )
     .join('');
 
-  // ==================== 3. 控制面板（桌面右侧卡片 / 手机底部抽屉） ====================
+  // ==================== 3. 控制面板 V2（桌面右侧卡片 / 手机底部抽屉） ====================
+  const initDropPct = Math.round(clamp(ctx.state.blindDrop ?? 1, 0, 1) * 100);
+  const initDoorDeg = Math.round(clamp(ctx.state.doorAngle ?? 35, 0, 85));
+
   const panel = document.createElement('aside');
   panel.id = 'ui-control-panel';
   panel.className = `ui-panel${isCollapsed ? ' is-collapsed' : ''}`;
@@ -78,25 +137,25 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
       <div class="ui-panel-title-wrap">
         <span class="ui-panel-dot"></span>
         <span class="ui-panel-title">空间控制</span>
-        <span class="ui-panel-summary" data-role="summary">${MOOD_LABELS[ctx.state.mood] || '白天'} · 方案${ctx.state.wallScheme || 'A'}</span>
+        <span class="ui-panel-summary" data-role="summary">${buildSummaryText()}</span>
       </div>
       <button type="button" class="ui-panel-toggle" data-role="toggle-btn">${isCollapsed ? '展开' : '收起'}</button>
     </div>
 
     <div class="ui-panel-body">
-      <!-- 氛围 -->
+      <!-- 1. 光影氛围 -->
       <div class="ui-sec">
-        <div class="ui-sec-head"><span>光影氛围</span></div>
+        <div class="ui-sec-group-title"><span>光影氛围</span></div>
         <div class="ui-grid-3" data-group="mood">
           <button type="button" class="ui-opt-btn" data-val="day">白天<small>百叶光斑</small></button>
           <button type="button" class="ui-opt-btn" data-val="dusk">黄昏<small>暖金斜阳</small></button>
-          <button type="button" class="ui-opt-btn" data-val="night">夜晚<small>藤灯静谧</small></button>
+          <button type="button" class="ui-opt-btn" data-val="night">夜晚<small>四灯暖晕</small></button>
         </div>
       </div>
 
-      <!-- 墙面方案 -->
+      <!-- 2. 墙面方案 -->
       <div class="ui-sec">
-        <div class="ui-sec-head"><span>墙面方案</span></div>
+        <div class="ui-sec-group-title"><span>墙面方案</span></div>
         <div class="ui-grid-3" data-group="wallScheme">
           <button type="button" class="ui-opt-btn" data-val="A">方案 A<small>米白木线</small></button>
           <button type="button" class="ui-opt-btn" data-val="B">方案 B<small>橄榄吊顶</small></button>
@@ -104,9 +163,78 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
         </div>
       </div>
 
-      <!-- 顶面 & 标注开关 -->
+      <!-- 3. 窗与门 -->
       <div class="ui-sec">
-        <div class="ui-sec-head"><span>视图辅助</span></div>
+        <div class="ui-sec-group-title"><span>窗与门</span></div>
+
+        <!-- 百叶位置 -->
+        <div class="ui-sub-row">
+          <div class="ui-sec-head"><span>百叶位置</span></div>
+          <div class="ui-grid-2" data-group="blindMount">
+            <button type="button" class="ui-opt-btn" data-val="flush">墙面齐平</button>
+            <button type="button" class="ui-opt-btn" data-val="inset">飘窗内嵌</button>
+          </div>
+        </div>
+
+        <!-- 百叶升降 -->
+        <div class="ui-sub-row">
+          <div class="ui-sec-head">
+            <span>百叶升降</span>
+            <span class="ui-sec-val" data-val-display="blindDrop">${formatBlindDrop(ctx.state.blindDrop)}</span>
+          </div>
+          <input type="range" class="ui-range" data-slider="blindDrop" min="0" max="100" step="1" value="${initDropPct}" aria-label="百叶升降" />
+          <div class="ui-ticks" data-role="drop-ticks">
+            <button type="button" class="ui-tick-btn" data-drop-tick="0">收起</button>
+            <button type="button" class="ui-tick-btn" data-drop-tick="50">半降</button>
+            <button type="button" class="ui-tick-btn" data-drop-tick="100">全降</button>
+          </div>
+        </div>
+
+        <!-- 百叶角度 -->
+        <div class="ui-sub-row">
+          <div class="ui-sec-head">
+            <span>百叶角度</span>
+            <span class="ui-sec-val" data-val-display="blindTilt">${Math.round(ctx.state.blindTilt ?? 35)}°</span>
+          </div>
+          <input type="range" class="ui-range" data-slider="blindTilt" min="0" max="82" step="1" value="${Math.round(ctx.state.blindTilt ?? 35)}" aria-label="百叶角度" />
+        </div>
+
+        <!-- 房门开合 (硬上限 85° 防撞衣柜) -->
+        <div class="ui-sub-row">
+          <div class="ui-sec-head">
+            <span>房门开合</span>
+            <span class="ui-sec-val" data-val-display="doorAngle">${formatDoorAngle(ctx.state.doorAngle)}</span>
+          </div>
+          <input type="range" class="ui-range" data-slider="doorAngle" min="0" max="85" step="1" value="${initDoorDeg}" aria-label="房门开合" />
+        </div>
+      </div>
+
+      <!-- 4. 灯光 -->
+      <div class="ui-sec">
+        <div class="ui-sec-group-title"><span>灯光</span></div>
+
+        <div class="ui-sub-row">
+          <div class="ui-sec-head">
+            <span>灯光亮度</span>
+            <span class="ui-sec-val" data-val-display="lightIntensity">${Math.round((ctx.state.lightIntensity ?? 1.0) * 100)}%</span>
+          </div>
+          <input type="range" class="ui-range" data-slider="lightIntensity" min="0.30" max="1.80" step="0.05" value="${ctx.state.lightIntensity ?? 1.0}" aria-label="灯光亮度" />
+        </div>
+
+        <div class="ui-sub-row">
+          <div class="ui-sec-head"><span>灯具开关</span></div>
+          <div class="ui-lamp-pills" data-role="lamp-pills">
+            <button type="button" class="ui-lamp-pill" data-lamp="pendant">吊灯</button>
+            <button type="button" class="ui-lamp-pill" data-lamp="nightLamp">床头灯</button>
+            <button type="button" class="ui-lamp-pill" data-lamp="deskLamp">书桌灯</button>
+            <button type="button" class="ui-lamp-pill" data-lamp="chestLamp">斗柜灯</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. 视图辅助 -->
+      <div class="ui-sec">
+        <div class="ui-sec-group-title"><span>视图辅助</span></div>
         <div class="ui-switch-row">
           <button type="button" class="ui-switch-item is-on" data-switch="showCeiling" aria-pressed="true">
             <span>顶面显示</span>
@@ -119,27 +247,9 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
         </div>
       </div>
 
-      <!-- 木百叶角度 -->
+      <!-- 6. 床品颜色 -->
       <div class="ui-sec">
-        <div class="ui-sec-head">
-          <span>木百叶角度</span>
-          <span class="ui-sec-val" data-val-display="blindTilt">${ctx.state.blindTilt ?? 35}°</span>
-        </div>
-        <input type="range" class="ui-range" data-slider="blindTilt" min="0" max="82" step="1" value="${ctx.state.blindTilt ?? 35}" aria-label="百叶角度" />
-      </div>
-
-      <!-- 灯光亮度 -->
-      <div class="ui-sec">
-        <div class="ui-sec-head">
-          <span>灯光亮度</span>
-          <span class="ui-sec-val" data-val-display="lightIntensity">${Math.round((ctx.state.lightIntensity ?? 1.0) * 100)}%</span>
-        </div>
-        <input type="range" class="ui-range" data-slider="lightIntensity" min="0.30" max="1.80" step="0.05" value="${ctx.state.lightIntensity ?? 1.0}" aria-label="灯光亮度" />
-      </div>
-
-      <!-- 床品颜色 -->
-      <div class="ui-sec">
-        <div class="ui-sec-head"><span>床品颜色</span></div>
+        <div class="ui-sec-group-title"><span>床品颜色</span></div>
         <div class="ui-grid-3" data-group="bedding">
           ${beddingOptions
             .map(
@@ -153,9 +263,9 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
         </div>
       </div>
 
-      <!-- 柜体木色 -->
+      <!-- 7. 柜体木色 -->
       <div class="ui-sec">
-        <div class="ui-sec-head"><span>柜体木色</span></div>
+        <div class="ui-sec-group-title"><span>柜体木色</span></div>
         <div class="ui-grid-3" data-group="cabinet">
           ${cabinetOptions
             .map(
@@ -169,9 +279,9 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
         </div>
       </div>
 
-      <!-- 画质档位 -->
+      <!-- 8. 渲染画质 -->
       <div class="ui-sec">
-        <div class="ui-sec-head"><span>渲染画质</span></div>
+        <div class="ui-sec-group-title"><span>渲染画质</span></div>
         <div class="ui-grid-3" data-group="quality">
           <button type="button" class="ui-opt-btn" data-val="high">高画质</button>
           <button type="button" class="ui-opt-btn" data-val="medium">均衡</button>
@@ -179,18 +289,26 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
         </div>
       </div>
 
-      <!-- 截图下载 -->
+      <!-- 9. 截图下载 -->
       <div class="ui-sec">
         <button type="button" class="ui-action-btn" data-action="screenshot">
           <span>保存当前视角截图（PNG）</span>
         </button>
       </div>
 
-      <!-- 操作提示 -->
-      <div class="ui-hints">
-        <div><strong>环绕：</strong>拖拽旋转 · 右键/双指平移 · 滚轮缩放（墙体自动剖切）</div>
-        <div><strong>漫游：</strong>电脑 WASD + Shift 加速；手机左摇杆 + 右侧环顾</div>
-        <div><strong>平面：</strong>点选 2D 平面图任意家具可飞入 3D 对应机位</div>
+      <!-- 10. 操作说明（默认折叠，防臃肿） -->
+      <div class="ui-sec">
+        <div class="ui-hints-fold" data-role="hints-fold">
+          <button type="button" class="ui-hints-trigger" data-action="toggle-hints" aria-expanded="false">
+            <span>操作说明</span>
+            <span class="ui-hints-chevron" aria-hidden="true">⌄</span>
+          </button>
+          <div class="ui-hints">
+            <div><strong>环绕：</strong>拖拽旋转 · 右键/双指平移 · 滚轮缩放（墙体自动剖切）</div>
+            <div><strong>漫游：</strong>电脑 WASD + Shift 加速；手机左摇杆 + 右侧环顾</div>
+            <div><strong>平面：</strong>点选 2D 平面图任意家具可飞入 3D 对应机位</div>
+          </div>
+        </div>
       </div>
     </div>
   `;
@@ -205,20 +323,69 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
   const headerEl = panel.querySelector('.ui-panel-header');
   const toggleBtnEl = panel.querySelector('[data-role="toggle-btn"]');
   const summaryEl = panel.querySelector('[data-role="summary"]');
+  const hintsFoldEl = panel.querySelector('[data-role="hints-fold"]');
+  const hintsBtnEl = panel.querySelector('[data-action="toggle-hints"]');
 
   // ==================== 4. UI 同步方法 ====================
   function syncActiveButtons(container, selector, activeVal) {
+    if (!container) return;
     const btns = container.querySelectorAll(selector);
     btns.forEach((b) => {
-      const val = b.getAttribute('data-val') || b.getAttribute('data-mode') || b.getAttribute('data-view') || b.getAttribute('data-preset');
+      const val =
+        b.getAttribute('data-val') ||
+        b.getAttribute('data-mode') ||
+        b.getAttribute('data-view') ||
+        b.getAttribute('data-preset');
       b.classList.toggle('is-active', val === activeVal);
     });
   }
 
   function syncSummary() {
     if (summaryEl) {
-      summaryEl.textContent = `${MOOD_LABELS[ctx.state.mood] || '白天'} · 方案${ctx.state.wallScheme || 'A'}`;
+      summaryEl.textContent = buildSummaryText();
     }
+  }
+
+  function syncDropControls() {
+    const drop01 = clamp(Number(ctx.state.blindDrop ?? 1), 0, 1);
+    const pct = Math.round(drop01 * 100);
+    const slider = panel.querySelector('[data-slider="blindDrop"]');
+    if (slider && document.activeElement !== slider) {
+      slider.value = String(pct);
+    }
+    const disp = panel.querySelector('[data-val-display="blindDrop"]');
+    if (disp) disp.textContent = formatBlindDrop(drop01);
+
+    const tickBtns = panel.querySelectorAll('[data-drop-tick]');
+    tickBtns.forEach((btn) => {
+      const t = Number(btn.getAttribute('data-drop-tick'));
+      const matched =
+        (t === 0 && pct <= 0) ||
+        (t === 50 && Math.abs(pct - 50) <= 3) ||
+        (t === 100 && pct >= 100);
+      btn.classList.toggle('is-active', matched);
+    });
+  }
+
+  function syncDoorControls() {
+    const deg = Math.round(clamp(Number(ctx.state.doorAngle ?? 35), 0, 85));
+    const slider = panel.querySelector('[data-slider="doorAngle"]');
+    if (slider && document.activeElement !== slider) {
+      slider.value = String(deg);
+    }
+    const disp = panel.querySelector('[data-val-display="doorAngle"]');
+    if (disp) disp.textContent = formatDoorAngle(deg);
+  }
+
+  function syncLampPills() {
+    const lamps = ctx.state.lamps || {};
+    const pills = panel.querySelectorAll('[data-lamp]');
+    pills.forEach((btn) => {
+      const key = btn.getAttribute('data-lamp');
+      const isOn = Boolean(lamps[key]);
+      btn.classList.toggle('is-on', isOn);
+      btn.setAttribute('aria-pressed', String(isOn));
+    });
   }
 
   function setPanelCollapsed(collapsed) {
@@ -240,6 +407,7 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
 
     syncActiveButtons(panel.querySelector('[data-group="mood"]'), '.ui-opt-btn', ctx.state.mood);
     syncActiveButtons(panel.querySelector('[data-group="wallScheme"]'), '.ui-opt-btn', ctx.state.wallScheme);
+    syncActiveButtons(panel.querySelector('[data-group="blindMount"]'), '.ui-opt-btn', ctx.state.blindMount || 'flush');
     syncActiveButtons(panel.querySelector('[data-group="quality"]'), '.ui-opt-btn', ctx.quality);
     syncActiveButtons(panel.querySelector('[data-group="bedding"]'), '.ui-swatch-btn', activeBedding);
     syncActiveButtons(panel.querySelector('[data-group="cabinet"]'), '.ui-swatch-btn', activeCabinet);
@@ -254,6 +422,10 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
       lblBtn.classList.toggle('is-on', Boolean(ctx.state.showLabels));
       lblBtn.setAttribute('aria-pressed', String(Boolean(ctx.state.showLabels)));
     }
+
+    syncDropControls();
+    syncDoorControls();
+    syncLampPills();
 
     const blindSlider = panel.querySelector('[data-slider="blindTilt"]');
     const blindVal = Math.round(ctx.state.blindTilt ?? 35);
@@ -290,8 +462,18 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
     syncAllUI();
   }
 
+  function applyMoodLampsReset(moodName) {
+    const def = getDefaultLampsForMood(moodName);
+    if (!ctx.state.lamps || typeof ctx.state.lamps !== 'object') {
+      ctx.state.lamps = { ...def };
+    } else {
+      for (const k of LAMP_KEYS) {
+        ctx.state.lamps[k] = def[k];
+      }
+    }
+  }
+
   // ==================== 5. 交互绑定 ====================
-  // 面板展开/收起（同时支持手机抽屉上下轻扫手势）
   headerEl.addEventListener('click', () => {
     setPanelCollapsed(!isCollapsed);
   });
@@ -303,21 +485,28 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
   });
 
   let touchStartY = null;
-  headerEl.addEventListener('touchstart', (e) => {
-    if (e.touches && e.touches.length === 1) {
-      touchStartY = e.touches[0].clientY;
-    }
-  }, { passive: true });
-  headerEl.addEventListener('touchend', (e) => {
-    if (touchStartY === null || !e.changedTouches || !e.changedTouches.length) return;
-    const dy = e.changedTouches[0].clientY - touchStartY;
-    touchStartY = null;
-    if (Math.abs(dy) > 26) {
-      setPanelCollapsed(dy > 0);
-    }
-  }, { passive: true });
+  headerEl.addEventListener(
+    'touchstart',
+    (e) => {
+      if (e.touches && e.touches.length === 1) {
+        touchStartY = e.touches[0].clientY;
+      }
+    },
+    { passive: true }
+  );
+  headerEl.addEventListener(
+    'touchend',
+    (e) => {
+      if (touchStartY === null || !e.changedTouches || !e.changedTouches.length) return;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      touchStartY = null;
+      if (Math.abs(dy) > 26) {
+        setPanelCollapsed(dy > 0);
+      }
+    },
+    { passive: true }
+  );
 
-  // 顶部 2D/3D 与 环绕/漫游
   topbar.addEventListener('click', (e) => {
     const modeBtn = e.target.closest('[data-mode]');
     if (modeBtn) {
@@ -336,7 +525,6 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
     }
   });
 
-  // 预设机位快捷栏点击
   camBar.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-preset]');
     if (!btn || !controls) return;
@@ -346,8 +534,8 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
     controls.flyTo(presetId);
   });
 
-  // 面板内按钮点击委托
   panel.addEventListener('click', (e) => {
+    // 1) 分组选项按钮（mood / wallScheme / blindMount / bedding / cabinet / quality）
     const optBtn = e.target.closest('[data-group] [data-val]');
     if (optBtn) {
       const groupEl = optBtn.closest('[data-group]');
@@ -355,9 +543,12 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
       const val = optBtn.getAttribute('data-val');
 
       if (group === 'mood') {
+        applyMoodLampsReset(val);
         ctx.emit('mood', val);
       } else if (group === 'wallScheme') {
         ctx.emit('wallScheme', val);
+      } else if (group === 'blindMount') {
+        ctx.emit('blindMount', val);
       } else if (group === 'quality') {
         ctx.emit('quality', val);
         if (showToast) showToast(`画质已切换为：${optBtn.textContent.trim()}`);
@@ -372,6 +563,42 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
       return;
     }
 
+    // 2) 百叶升降刻度点击（0.8s 平滑动画）
+    const tickBtn = e.target.closest('[data-drop-tick]');
+    if (tickBtn) {
+      const targetPct = clamp(Number(tickBtn.getAttribute('data-drop-tick')), 0, 100);
+      const targetDrop = targetPct / 100;
+      const startDrop = clamp(Number(ctx.state.blindDrop ?? 1), 0, 1);
+      if (Math.abs(targetDrop - startDrop) < 0.005) {
+        dropAnim = null;
+        ctx.emit('blindDrop', targetDrop);
+        syncDropControls();
+      } else {
+        dropAnim = {
+          elapsed: 0,
+          duration: 0.8,
+          from: startDrop,
+          to: targetDrop,
+        };
+      }
+      return;
+    }
+
+    // 3) 4 颗灯具胶囊开关
+    const lampBtn = e.target.closest('[data-lamp]');
+    if (lampBtn) {
+      const id = lampBtn.getAttribute('data-lamp');
+      if (id) {
+        const nextOn = !Boolean(ctx.state.lamps?.[id]);
+        if (!ctx.state.lamps) ctx.state.lamps = {};
+        ctx.state.lamps[id] = nextOn;
+        ctx.emit('lampToggle', { id, on: nextOn });
+        syncLampPills();
+      }
+      return;
+    }
+
+    // 4) 顶面 / 3D 标注开关
     const swBtn = e.target.closest('[data-switch]');
     if (swBtn) {
       const key = swBtn.getAttribute('data-switch');
@@ -381,13 +608,23 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
       return;
     }
 
+    // 5) 截图按钮
     const shotBtn = e.target.closest('[data-action="screenshot"]');
     if (shotBtn) {
       downloadScreenshot();
+      return;
+    }
+
+    // 6) 操作说明折叠条
+    const hintsBtn = e.target.closest('[data-action="toggle-hints"]');
+    if (hintsBtn && hintsFoldEl) {
+      isHintsOpen = !isHintsOpen;
+      hintsFoldEl.classList.toggle('is-open', isHintsOpen);
+      if (hintsBtnEl) hintsBtnEl.setAttribute('aria-expanded', String(isHintsOpen));
     }
   });
 
-  // 面板滑杆（百叶角度 & 灯光亮度）
+  // 滑杆实时拖动（blindDrop / blindTilt / doorAngle / lightIntensity）
   panel.addEventListener('input', (e) => {
     const slider = e.target.closest('[data-slider]');
     if (!slider) return;
@@ -395,10 +632,19 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
     const num = Number(slider.value);
     if (!Number.isFinite(num)) return;
 
-    if (key === 'blindTilt') {
+    if (key === 'blindDrop') {
+      dropAnim = null; // 用户手动接管滑杆时立即停止刻度动画
+      const drop01 = clamp(num / 100, 0, 1);
+      ctx.emit('blindDrop', drop01);
+      syncDropControls();
+    } else if (key === 'blindTilt') {
       const disp = panel.querySelector('[data-val-display="blindTilt"]');
       if (disp) disp.textContent = `${Math.round(num)}°`;
       ctx.emit('blindTilt', num);
+    } else if (key === 'doorAngle') {
+      const deg = clamp(Math.round(num), 0, 85);
+      ctx.emit('doorAngle', deg);
+      syncDoorControls();
     } else if (key === 'lightIntensity') {
       const disp = panel.querySelector('[data-val-display="lightIntensity"]');
       if (disp) disp.textContent = `${Math.round(num * 100)}%`;
@@ -406,10 +652,8 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
     }
   });
 
-  // 截图下载功能
   function downloadScreenshot() {
     try {
-      // 若当前在 2D 模式，先切回 3D 或直接截取 WebGL 画布最新一帧
       const dataUrl = ctx.canvas.toDataURL('image/png');
       const link = document.createElement('a');
       const stamp = new Date().toISOString().slice(11, 19).replace(/:/g, '');
@@ -425,15 +669,21 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
     }
   }
 
-  // 监听外部事件与直接状态变更，确保程序化调用（如 lighting.setMood / lib.setWallScheme）始终与面板同步
+  // ==================== 6. 事件监听 & 外部状态同步 ====================
   ctx.on('mood', (m) => {
-    if (m && typeof m === 'object' && typeof m.name === 'string') {
-      ctx.state.mood = m.name;
+    const moodName = typeof m === 'string' ? m : (m && typeof m.name === 'string' ? m.name : ctx.state.mood);
+    if (moodName) {
+      ctx.state.mood = moodName;
+      applyMoodLampsReset(moodName);
     }
     syncAllUI();
   });
   ctx.on('wallScheme', syncAllUI);
+  ctx.on('blindMount', syncAllUI);
+  ctx.on('blindDrop', syncDropControls);
   ctx.on('blindTilt', syncAllUI);
+  ctx.on('doorAngle', syncDoorControls);
+  ctx.on('lampToggle', syncLampPills);
   ctx.on('lightIntensity', syncAllUI);
   ctx.on('quality', syncAllUI);
   ctx.on('showCeiling', syncAllUI);
@@ -459,11 +709,19 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
     syncAllUI();
   });
 
-  // 轻量帧级快照比对：捕获未走 ctx.emit 的直接属性修改
+  function snapshotLampsSig() {
+    const l = ctx.state.lamps || {};
+    return `${l.pendant ? 1 : 0}${l.nightLamp ? 1 : 0}${l.deskLamp ? 1 : 0}${l.chestLamp ? 1 : 0}`;
+  }
+
   const watched = {
     mood: ctx.state.mood,
     wallScheme: ctx.state.wallScheme,
+    blindMount: ctx.state.blindMount,
+    blindDrop: ctx.state.blindDrop,
     blindTilt: ctx.state.blindTilt,
+    doorAngle: ctx.state.doorAngle,
+    lampsSig: snapshotLampsSig(),
     lightIntensity: ctx.state.lightIntensity,
     quality: ctx.quality,
     showCeiling: ctx.state.showCeiling,
@@ -473,11 +731,19 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
   };
 
   function checkExternalStateSync() {
-    const schemeChanged = watched.wallScheme !== ctx.state.wallScheme;
+    const curLampsSig = snapshotLampsSig();
+    const moodChanged = watched.mood !== ctx.state.mood;
+    const floorplanChanged =
+      watched.wallScheme !== ctx.state.wallScheme ||
+      watched.blindMount !== ctx.state.blindMount ||
+      watched.doorAngle !== ctx.state.doorAngle;
+
     if (
-      watched.mood !== ctx.state.mood ||
-      schemeChanged ||
+      moodChanged ||
+      floorplanChanged ||
+      watched.blindDrop !== ctx.state.blindDrop ||
       watched.blindTilt !== ctx.state.blindTilt ||
+      watched.lampsSig !== curLampsSig ||
       watched.lightIntensity !== ctx.state.lightIntensity ||
       watched.quality !== ctx.quality ||
       watched.showCeiling !== ctx.state.showCeiling ||
@@ -485,9 +751,17 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
       watched.mode !== ctx.state.mode ||
       watched.view !== ctx.state.view
     ) {
+      // 若外部直接调用 lighting.setMood 修改了 ctx.state.mood 而未重置 lamps，兜底同步氛围默认灯态
+      if (moodChanged && watched.lampsSig === curLampsSig) {
+        applyMoodLampsReset(ctx.state.mood);
+      }
       watched.mood = ctx.state.mood;
       watched.wallScheme = ctx.state.wallScheme;
+      watched.blindMount = ctx.state.blindMount;
+      watched.blindDrop = ctx.state.blindDrop;
       watched.blindTilt = ctx.state.blindTilt;
+      watched.doorAngle = ctx.state.doorAngle;
+      watched.lampsSig = snapshotLampsSig();
       watched.lightIntensity = ctx.state.lightIntensity;
       watched.quality = ctx.quality;
       watched.showCeiling = ctx.state.showCeiling;
@@ -495,10 +769,24 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
       watched.mode = ctx.state.mode;
       watched.view = ctx.state.view;
       syncAllUI();
-      if (schemeChanged && floorplan) {
+      if (floorplanChanged && floorplan) {
         floorplan.render();
       }
     }
+  }
+
+  function update(dt) {
+    if (dropAnim) {
+      dropAnim.elapsed += Math.min(Math.max(dt || 0.016, 0), 0.1);
+      const t = clamp(dropAnim.elapsed / dropAnim.duration, 0, 1);
+      const val = dropAnim.from + (dropAnim.to - dropAnim.from) * easeInOutCubic(t);
+      ctx.emit('blindDrop', val);
+      syncDropControls();
+      if (t >= 1) {
+        dropAnim = null;
+      }
+    }
+    checkExternalStateSync();
   }
 
   window.addEventListener('resize', () => {
@@ -516,5 +804,6 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
     setPresetHighlight,
     syncAllUI,
     checkExternalStateSync,
+    update,
   };
 }

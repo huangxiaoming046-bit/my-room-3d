@@ -363,14 +363,26 @@ export function createTextureFactory({ THREE, renderer = null, quality = 'high',
     return base;
   }
 
-  function getTeakWood(hex, { seed = 101, contrast = 1.0, poreContrast = 1.0, repeat = [1 / 0.64, 1 / 0.44] } = {}) {
-    const cacheKey = `teak:${hex}:${seed}:${contrast}:${poreContrast}:${repeat[0].toFixed(3)}`;
+  function getTeakWood(
+    hex,
+    { seed = 101, contrast = 1.0, poreContrast = 1.0, desaturate = 0.0, repeat = [1 / 0.64, 1 / 0.44] } = {}
+  ) {
+    const cacheKey = `teak:${hex}:${seed}:${contrast}:${poreContrast}:${desaturate}:${repeat[0].toFixed(3)}`;
     const fullKey = `${cacheKey}@${resScale}`;
     if (setCache.has(fullKey)) return setCache.get(fullKey);
 
     const base = getTeakGrainBase(seed, poreContrast);
     const { w, h, field } = base;
-    const rgb = hexToRgb(hex);
+    const rawRgb = hexToRgb(hex);
+    const lum = 0.299 * rawRgb[0] + 0.587 * rawRgb[1] + 0.114 * rawRgb[2];
+    const rgb =
+      desaturate > 0
+        ? [
+            Math.round(rawRgb[0] + (lum * 1.03 - rawRgb[0]) * desaturate),
+            Math.round(rawRgb[1] + (lum * 0.99 - rawRgb[1]) * desaturate),
+            Math.round(rawRgb[2] + (lum * 0.92 - rawRgb[2]) * desaturate),
+          ]
+        : rawRgb;
     const rgba = new Uint8ClampedArray(w * h * 4);
 
     const baseSharedKey = `teakSharedMaps:${seed}:${poreContrast}:${repeat[0].toFixed(3)}@${resScale}`;
@@ -383,15 +395,16 @@ export function createTextureFactory({ THREE, renderer = null, quality = 'high',
       texCache.set(baseSharedKey, shared);
     }
 
+    const poreScale = 0.55 + 0.45 * Math.min(1.2, contrast);
     for (let i = 0, n = w * h; i < n; i++) {
       const tone = field[i * 3] * contrast;
-      const pore = field[i * 3 + 1];
-      const late = field[i * 3 + 2];
+      const pore = field[i * 3 + 1] * poreScale;
+      const late = field[i * 3 + 2] * contrast;
 
       // Multi-hue natural wood coloring: golden-warm earlywood, rich umber latewood & pores
-      const r = rgb[0] + tone * 46 - pore * 52 - late * 6;
-      const g = rgb[1] + tone * 33 - pore * 39 - late * 7;
-      const b = rgb[2] + tone * 19 - pore * 26 - late * 4;
+      const r = rgb[0] + tone * 46 - pore * 50 - late * 6;
+      const g = rgb[1] + tone * 33 - pore * 38 - late * 7;
+      const b = rgb[2] + tone * 19 - pore * 25 - late * 4;
 
       const p = i * 4;
       rgba[p] = clampByte(Math.round(r));
@@ -565,10 +578,10 @@ export function createTextureFactory({ THREE, renderer = null, quality = 'high',
   }
 
   // =========================================================================
-  // 4. MATTE WALL PAINT (微弱滚涂颗粒; shared stipple roughness/normal)
+  // 4. SHIKKUI LIME PLASTER & MATTE WALL PAINT (低频漆喰斑驳 ±2% + 微滚涂肌理)
   // =========================================================================
   function getPaintStippleBase() {
-    const key = `paintStippleBase@${resScale}`;
+    const key = `paintStippleBaseV2@${resScale}`;
     if (texCache.has(key)) return texCache.get(key);
 
     const w = scaledDim(512);
@@ -584,20 +597,21 @@ export function createTextureFactory({ THREE, renderer = null, quality = 'high',
         const u = x / w;
         const idx = y * w + x;
 
-        // Soft multi-scale roller orange-peel micro-stipple
-        const micro = pFbm2(u, v, 48, 48, 3, 2003);
-        const fine = pFbm2(u, v, 18, 18, 2, 2027);
-        const cloud = pFbm2(u, v, 4, 4, 2, 2053);
+        // Multi-scale trowel plaster micro-grain + low-frequency shikkui mottling (漆喰斑驳)
+        const micro = pFbm2(u, v, 56, 56, 3, 2003);
+        const trowel = pFbm2(u, v, 14, 22, 2, 2027);
+        const shikkuiCloud = pFbm2(u, v, 3, 3, 3, 2053) * 0.72 + pFbm2(u, v, 7, 5, 2, 2081) * 0.28;
 
-        const s = micro * 0.65 + fine * 0.35;
+        const s = micro * 0.58 + trowel * 0.42;
         stipple[idx] = s;
-        patina[idx] = cloud;
-        height[idx] = clamp01(0.5 + s * 0.28 + cloud * 0.08);
-        rough[idx] = clamp01(0.89 - s * 0.08 + cloud * 0.05);
+        patina[idx] = shikkuiCloud;
+        height[idx] = clamp01(0.5 + s * 0.24 + shikkuiCloud * 0.16);
+        // §4.3 roughness strictly in [0.88..0.95] so large white wall areas feel tactile, never plastic
+        rough[idx] = clamp01(0.915 - s * 0.045 + shikkuiCloud * 0.045);
       }
     }
 
-    const repeat = [1 / 0.55, 1 / 0.55];
+    const repeat = [1 / 1.25, 1 / 1.25];
     const base = {
       w,
       h,
@@ -605,28 +619,29 @@ export function createTextureFactory({ THREE, renderer = null, quality = 'high',
       stipple,
       patina,
       roughnessMap: wrapCanvasTexture(scalarToGrayCanvas(rough, w, h), { isSRGB: false, repeat }),
-      normalMap: wrapCanvasTexture(heightToSobelNormalCanvas(height, w, h, 0.95, true), { isSRGB: false, repeat }),
+      normalMap: wrapCanvasTexture(heightToSobelNormalCanvas(height, w, h, 0.92, true), { isSRGB: false, repeat }),
     };
     texCache.set(key, base);
     return base;
   }
 
   function getMattePaint(hex, { aged = false } = {}) {
-    const fullKey = `mattePaint:${hex}:${aged ? 1 : 0}@${resScale}`;
+    const fullKey = `mattePaintV2:${hex}:${aged ? 1 : 0}@${resScale}`;
     if (setCache.has(fullKey)) return setCache.get(fullKey);
 
     const base = getPaintStippleBase();
     const { w, h, stipple, patina, repeat } = base;
     const rgb = hexToRgb(hex);
     const rgba = new Uint8ClampedArray(w * h * 4);
-    const cloudAmp = aged ? 14 : 4.5;
+    // Scheme A shikkui mottling: ±2% luminance (~±5.2 sRGB); Scheme B aged olive patina: ±14 sRGB
+    const cloudAmp = aged ? 15.0 : 9.5;
 
     for (let i = 0, n = w * h; i < n; i++) {
-      const delta = stipple[i] * 5.5 + patina[i] * cloudAmp;
+      const delta = stipple[i] * 4.5 + patina[i] * cloudAmp;
       const p = i * 4;
       rgba[p] = clampByte(Math.round(rgb[0] + delta));
       rgba[p + 1] = clampByte(Math.round(rgb[1] + delta * 0.96));
-      rgba[p + 2] = clampByte(Math.round(rgb[2] + delta * 0.88));
+      rgba[p + 2] = clampByte(Math.round(rgb[2] + delta * 0.89));
       rgba[p + 3] = 255;
     }
 
@@ -641,27 +656,27 @@ export function createTextureFactory({ THREE, renderer = null, quality = 'high',
   }
 
   // =========================================================================
-  // 5. WASHI PAPER (和纸纤维: 云龙楮皮长短纤维 + 抄纸肌理)
+  // 5. WASHI PAPER (暖和纸 #EDE4D1: 云龙楮皮细纤维 + 6% 七宝唐紙暗纹)
   // =========================================================================
   function getWashiPaper(hex) {
     const repeat = [1 / 0.36, 1 / 0.36];
-    return buildPbrSet(`washi:${hex}`, repeat, false, () => {
+    return buildPbrSet(`washiV2:${hex}`, repeat, false, () => {
       const w = scaledDim(512);
       const h = scaledDim(512);
       const rgb = hexToRgb(hex);
       const fiberBuf = new Float32Array(w * h);
       const barkBuf = new Float32Array(w * h);
 
-      // Stamp 420 seamless curved kozo/mulberry fibers onto toroidal buffer
-      const fiberCount = Math.round(420 * resScale + 140);
+      // Stamp 560 delicate curved kozo/mulberry fibers onto toroidal buffer
+      const fiberCount = Math.round(520 * resScale + 160);
       for (let f = 0; f < fiberCount; f++) {
         let fx = hash2(f, 1, 3001) * w;
         let fy = hash2(f, 2, 3001) * h;
         let angle = hash2(f, 3, 3001) * Math.PI * 2;
         const curvature = (hash2(f, 4, 3001) - 0.5) * 0.08;
-        const steps = Math.round((18 + hash2(f, 5, 3001) * 34) * resScale);
-        const isBark = hash2(f, 6, 3001) > 0.93; // occasional natural raw kozo bark speck
-        const weight = 0.25 + hash2(f, 7, 3001) * 0.55;
+        const steps = Math.round((16 + hash2(f, 5, 3001) * 32) * resScale);
+        const isBark = hash2(f, 6, 3001) > 0.94;
+        const weight = 0.24 + hash2(f, 7, 3001) * 0.52;
 
         for (let s = 0; s < steps; s++) {
           const xi = ((Math.round(fx) % w) + w) % w;
@@ -669,7 +684,7 @@ export function createTextureFactory({ THREE, renderer = null, quality = 'high',
           const taper = Math.sin(((s + 0.5) / steps) * Math.PI);
           const idx = yi * w + xi;
           if (isBark) {
-            barkBuf[idx] = Math.min(1, barkBuf[idx] + weight * taper * 0.85);
+            barkBuf[idx] = Math.min(1, barkBuf[idx] + weight * taper * 0.8);
           } else {
             fiberBuf[idx] = Math.min(1, fiberBuf[idx] + weight * taper);
           }
@@ -682,29 +697,41 @@ export function createTextureFactory({ THREE, renderer = null, quality = 'high',
       const rgba = new Uint8ClampedArray(w * h * 4);
       const rough = new Float32Array(w * h);
       const height = new Float32Array(w * h);
+      const shippoCells = 6; // 6 interlocking Shippō circles per 0.36m = 6cm Taisho motif
 
       for (let y = 0; y < h; y++) {
         const v = y / h;
+        const gvA = (v * shippoCells) % 1;
+        const gvB = (v * shippoCells + 0.5) % 1;
+
         for (let x = 0; x < w; x++) {
           const u = x / w;
           const idx = y * w + x;
 
-          // Laid-screen faint bamboo sugeta lines + pulp cloudiness
+          // Taisho Romantic Karakami Shippō-tsunagi (七宝唐紙云母暗纹, ~5.5% subtle mica sheen)
+          const guA = (u * shippoCells) % 1;
+          const guB = (u * shippoCells + 0.5) % 1;
+          const rA = Math.abs(Math.hypot(guA - 0.5, gvA - 0.5) - 0.5);
+          const rB = Math.abs(Math.hypot(guB - 0.5, gvB - 0.5) - 0.5);
+          const ringDist = Math.min(rA, rB);
+          const karakami = ringDist < 0.042 ? 1 - smoothstep(0.014, 0.042, ringDist) : 0;
+
           const laidLine = Math.sin(v * Math.PI * 2 * 64) * 0.5 + 0.5;
           const pulp = pFbm2(u, v, 7, 7, 3, 3049);
-          const micro = pFbm2(u, v, 36, 36, 2, 3079);
+          const micro = pFbm2(u, v, 38, 38, 2, 3079);
           const fib = fiberBuf[idx];
           const bark = barkBuf[idx];
 
-          const delta = pulp * 10 + micro * 5 + fib * 9 + laidLine * 2.2;
+          const delta = pulp * 9 + micro * 5 + fib * 9.5 + laidLine * 2.0 + karakami * 10.5;
           const p = idx * 4;
-          rgba[p] = clampByte(Math.round(rgb[0] + delta - bark * 28));
-          rgba[p + 1] = clampByte(Math.round(rgb[1] + delta * 0.95 - bark * 34));
-          rgba[p + 2] = clampByte(Math.round(rgb[2] + delta * 0.86 - bark * 42));
+          rgba[p] = clampByte(Math.round(rgb[0] + delta - bark * 26));
+          rgba[p + 1] = clampByte(Math.round(rgb[1] + delta * 0.95 - bark * 32));
+          rgba[p + 2] = clampByte(Math.round(rgb[2] + delta * 0.87 - bark * 38));
           rgba[p + 3] = 255;
 
-          height[idx] = clamp01(0.45 + pulp * 0.14 + micro * 0.12 + fib * 0.28 + laidLine * 0.05 + bark * 0.12);
-          rough[idx] = clamp01(0.86 - fib * 0.10 + micro * 0.06);
+          height[idx] = clamp01(0.45 + pulp * 0.13 + micro * 0.11 + fib * 0.28 + karakami * 0.06 + bark * 0.1);
+          // Karakami mica print catches slightly softer sheen (lower roughness by 0.09)
+          rough[idx] = clamp01(0.87 - fib * 0.09 - karakami * 0.09 + micro * 0.05);
         }
       }
 
@@ -1659,6 +1686,415 @@ export function createTextureFactory({ THREE, renderer = null, quality = 'high',
     });
   }
 
+  // =========================================================================
+  // 16. V2 VINTAGE BRASS (复古温润黄铜 #B08D57 + ~20% 氧化暗斑 #6E5631, rough 0.32..0.55)
+  // =========================================================================
+  function getVintageBrass(baseHex = '#B08D57', patinaHex = '#6E5631') {
+    const repeat = [1 / 0.18, 1 / 0.18];
+    return buildPbrSet(`vintageBrass:${baseHex}:${patinaHex}`, repeat, false, () => {
+      const w = scaledDim(256);
+      const h = scaledDim(256);
+      const cBase = hexToRgb(baseHex);
+      const cPat = hexToRgb(patinaHex);
+      const rgba = new Uint8ClampedArray(w * h * 4);
+      const rough = new Float32Array(w * h);
+      const height = new Float32Array(w * h);
+
+      for (let y = 0; y < h; y++) {
+        const v = y / h;
+        for (let x = 0; x < w; x++) {
+          const u = x / w;
+          const idx = y * w + x;
+
+          // ~20% low-frequency oxidation tarnish patches + fine hand-rubbed satin grain
+          const oxField = pFbm2(u, v, 4, 4, 3, 17011) + pFbm2(u, v, 11, 11, 2, 17041) * 0.35 + 0.5;
+          const patina = smoothstep(0.58, 0.78, oxField); // ~20-22% oxidized patches
+          const brush = pFbm2(u, v, 7, 86, 2, 17077);
+          const micro = pFbm2(u, v, 38, 38, 2, 17107);
+
+          const polish = brush * 9 + micro * 5;
+          const r = cBase[0] + (cPat[0] - cBase[0]) * patina + polish;
+          const g = cBase[1] + (cPat[1] - cBase[1]) * patina + polish * 0.88;
+          const b = cBase[2] + (cPat[2] - cBase[2]) * patina + polish * 0.68;
+
+          const p = idx * 4;
+          rgba[p] = clampByte(Math.round(r));
+          rgba[p + 1] = clampByte(Math.round(g));
+          rgba[p + 2] = clampByte(Math.round(b));
+          rgba[p + 3] = 255;
+
+          height[idx] = clamp01(0.55 + brush * 0.12 + micro * 0.08 - patina * 0.18);
+          // §4.2 roughness strictly 0.32..0.55: warm antique brass in daylight, soft glint under night lamps
+          rough[idx] = clamp01(0.35 + patina * 0.17 + (micro + 0.3) * 0.05 - brush * 0.03);
+        }
+      }
+
+      return {
+        colorCanvas: rgbaToCanvas(rgba, w, h),
+        roughCanvas: scalarToGrayCanvas(rough, w, h),
+        normalCanvas: heightToSobelNormalCanvas(height, w, h, 0.75, true),
+      };
+    });
+  }
+
+  // =========================================================================
+  // 17. V2 NATURAL VINTAGE OAK (中古栎木 T3 #B07E4F: 中对比直纹 + 虎斑髓线射线纹, rough ~0.62)
+  // =========================================================================
+  function getNaturalOak(hex = '#B07E4F') {
+    const repeat = [1 / 0.56, 1 / 0.36];
+    return buildPbrSet(`naturalOak:${hex}`, repeat, false, () => {
+      const w = scaledDim(384);
+      const h = scaledDim(384);
+      const rgb = hexToRgb(hex);
+      const rgba = new Uint8ClampedArray(w * h * 4);
+      const rough = new Float32Array(w * h);
+      const height = new Float32Array(w * h);
+
+      for (let y = 0; y < h; y++) {
+        const v = y / h;
+        for (let x = 0; x < w; x++) {
+          const u = x / w;
+          const idx = y * w + x;
+
+          // Straight quarter-sawn oak rings + open oak vessel pores + silver-grain medullary rays
+          const wave = pFbm2(u, v, 2, 5, 3, 18013) * 0.36;
+          const late = Math.pow(0.5 + 0.5 * Math.sin((v * 15.0 + wave * 2.0) * Math.PI * 2), 2.4);
+          const fiber = pFbm2(u, v, 6, 88, 3, 18049);
+
+          // Characteristic oak medullary rays (少量射线纹/虎斑)
+          const rayField = pNoise2(u, v + u * 0.12, 18, 28, 18089);
+          const rayGate = pNoise2(u, v, 5, 9, 18121);
+          const ray = rayField > 0.78 && rayGate > 0.48 ? ((rayField - 0.78) / 0.22) * 0.85 : 0;
+
+          const poreN = pNoise2(u, v, 28, 190, 18163);
+          const pore = poreN > 0.84 ? ((poreN - 0.84) / 0.16) * 0.75 : 0;
+
+          const tone = -late * 0.24 + fiber * 0.20 + ray * 0.22;
+          const p = idx * 4;
+          rgba[p] = clampByte(Math.round(rgb[0] + tone * 34 - pore * 32));
+          rgba[p + 1] = clampByte(Math.round(rgb[1] + tone * 26 - pore * 25));
+          rgba[p + 2] = clampByte(Math.round(rgb[2] + tone * 17 - pore * 17));
+          rgba[p + 3] = 255;
+
+          height[idx] = clamp01(0.62 - late * 0.08 + fiber * 0.08 + ray * 0.05 - pore * 0.26);
+          // §4.2 roughness centered around 0.62
+          rough[idx] = clamp01(0.61 + late * 0.04 - ray * 0.06 + pore * 0.16 - fiber * 0.03);
+        }
+      }
+
+      calibrateRgbaMean(rgba, rgb);
+      return {
+        colorCanvas: rgbaToCanvas(rgba, w, h),
+        roughCanvas: scalarToGrayCanvas(rough, w, h),
+        normalCanvas: heightToSobelNormalCanvas(height, w, h, 1.55, true),
+      };
+    });
+  }
+
+  // =========================================================================
+  // 18. V2 AGED CEDAR (旧杉木 T4 #B39472 / 晚材 #8A6A4A: 强直纹 + 偏灰 + 磕碰法线, rough ~0.82)
+  // =========================================================================
+  function getAgedCedar(baseHex = '#B39472', lateHex = '#8A6A4A') {
+    const repeat = [1 / 0.52, 1 / 0.30];
+    return buildPbrSet(`agedCedar:${baseHex}:${lateHex}`, repeat, false, () => {
+      const w = scaledDim(256);
+      const h = scaledDim(256);
+      const cEarly = hexToRgb(baseHex);
+      const cLate = hexToRgb(lateHex);
+      const rgba = new Uint8ClampedArray(w * h * 4);
+      const rough = new Float32Array(w * h);
+      const height = new Float32Array(w * h);
+
+      for (let y = 0; y < h; y++) {
+        const v = y / h;
+        for (let x = 0; x < w; x++) {
+          const u = x / w;
+          const idx = y * w + x;
+
+          // Strong straight Japanese sugi annual bands along u
+          const wave = pFbm2(u, v, 2, 4, 2, 19009) * 0.22;
+          const band = Math.pow(0.5 + 0.5 * Math.sin((v * 18.0 + wave * 1.8) * Math.PI * 2), 2.1);
+          const fiber = pFbm2(u, v, 8, 96, 3, 19051);
+          const weather = pFbm2(u, v, 4, 8, 2, 19087);
+
+          // Occasional vintage crate dings / dents (少量磕碰凹痕)
+          const dentCell = pVoronoi2(u, v, 9, 14, 19139, 0.92);
+          const dent = dentCell.id > 0.87 && dentCell.f1 < 0.19 ? (1 - dentCell.f1 / 0.19) * 0.45 : 0;
+
+          let r = cEarly[0] + (cLate[0] - cEarly[0]) * band * 0.85 + fiber * 18 + weather * 10 - dent * 16;
+          let g = cEarly[1] + (cLate[1] - cEarly[1]) * band * 0.85 + fiber * 15 + weather * 9 - dent * 14;
+          let b = cEarly[2] + (cLate[2] - cEarly[2]) * band * 0.85 + fiber * 12 + weather * 8 - dent * 11;
+
+          // §4.2 Desaturate ~10% slightly toward weathered silver-taupe
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          r = r + (lum - r) * 0.11;
+          g = g + (lum - g) * 0.11;
+          b = b + (lum - b) * 0.10;
+
+          const p = idx * 4;
+          rgba[p] = clampByte(Math.round(r));
+          rgba[p + 1] = clampByte(Math.round(g));
+          rgba[p + 2] = clampByte(Math.round(b));
+          rgba[p + 3] = 255;
+
+          // Hard winter latewood ridges stand slightly proud on weathered brushed cedar; dents press inward
+          height[idx] = clamp01(0.54 + band * 0.18 + fiber * 0.10 - dent * 0.42);
+          // §4.2 dry raw crate cedar roughness centered around 0.82
+          rough[idx] = clamp01(0.82 - band * 0.05 + Math.abs(fiber) * 0.06 + dent * 0.08);
+        }
+      }
+
+      calibrateRgbaMean(rgba, cEarly, 0.72);
+      return {
+        colorCanvas: rgbaToCanvas(rgba, w, h),
+        roughCanvas: scalarToGrayCanvas(rough, w, h),
+        normalCanvas: heightToSobelNormalCanvas(height, w, h, 1.95, true),
+      };
+    });
+  }
+
+  // =========================================================================
+  // 19. V2 COGNAC VINTAGE LEATHER (干邑旧皮 #8A4E2A, 磨浅 #A86A3E, rough 0.45..0.60)
+  // =========================================================================
+  function getCognacLeather(baseHex = '#8A4E2A', wornHex = '#A86A3E') {
+    const repeat = [1 / 0.22, 1 / 0.22];
+    return buildPbrSet(`cognacLeather:${baseHex}:${wornHex}`, repeat, false, () => {
+      const w = scaledDim(256);
+      const h = scaledDim(256);
+      const cBase = hexToRgb(baseHex);
+      const cWorn = hexToRgb(wornHex);
+      const rgba = new Uint8ClampedArray(w * h * 4);
+      const rough = new Float32Array(w * h);
+      const height = new Float32Array(w * h);
+
+      for (let y = 0; y < h; y++) {
+        const v = y / h;
+        for (let x = 0; x < w; x++) {
+          const u = x / w;
+          const idx = y * w + x;
+
+          // Fine suitcase calfskin grain + vintage travel scuff/burnish streaks toward #A86A3E
+          const grainCell = pVoronoi2(u, v, 68, 68, 20011, 0.85);
+          const crown = smoothstep(0.0, 0.22, grainCell.edge);
+          const crease = 1 - crown;
+
+          const wearPatch = clamp01(pFbm2(u, v, 4, 4, 3, 20047) * 1.15 + 0.28);
+          const scuffLine = Math.max(0, pNoise2(u + v * 0.35, v - u * 0.2, 6, 48, 20089) - 0.82) * 2.2;
+          const wornMix = clamp01(wearPatch * 0.48 + scuffLine * 0.45);
+
+          const shade = (crown - 0.6) * 14 - crease * 10;
+          const r = cBase[0] + (cWorn[0] - cBase[0]) * wornMix + shade;
+          const g = cBase[1] + (cWorn[1] - cBase[1]) * wornMix + shade * 0.76;
+          const b = cBase[2] + (cWorn[2] - cBase[2]) * wornMix + shade * 0.54;
+
+          const p = idx * 4;
+          rgba[p] = clampByte(Math.round(r));
+          rgba[p + 1] = clampByte(Math.round(g));
+          rgba[p + 2] = clampByte(Math.round(b));
+          rgba[p + 3] = 255;
+
+          height[idx] = clamp01(0.42 + crown * 0.42 - scuffLine * 0.14);
+          // §4.2 roughness strictly in [0.45..0.60]
+          rough[idx] = clamp01(0.46 + crease * 0.11 + scuffLine * 0.06);
+        }
+      }
+
+      return {
+        colorCanvas: rgbaToCanvas(rgba, w, h),
+        roughCanvas: scalarToGrayCanvas(rough, w, h),
+        normalCanvas: heightToSobelNormalCanvas(height, w, h, 1.35, true),
+      };
+    });
+  }
+
+  // =========================================================================
+  // 20. V2 KRAFT PAPER (牛皮纸 #B08960: 细木浆纤维噪声, rough ~0.92, sheen 0)
+  // =========================================================================
+  function getKraftPaper(hex = '#B08960') {
+    const repeat = [1 / 0.24, 1 / 0.24];
+    return buildPbrSet(`kraftPaper:${hex}`, repeat, false, () => {
+      const w = scaledDim(256);
+      const h = scaledDim(256);
+      const rgb = hexToRgb(hex);
+      const rgba = new Uint8ClampedArray(w * h * 4);
+      const rough = new Float32Array(w * h);
+      const height = new Float32Array(w * h);
+
+      for (let y = 0; y < h; y++) {
+        const v = y / h;
+        for (let x = 0; x < w; x++) {
+          const u = x / w;
+          const idx = y * w + x;
+
+          const fiberH = pFbm2(u, v, 14, 72, 2, 21013);
+          const fiberV = pFbm2(u, v, 72, 14, 2, 21031);
+          const pulp = pFbm2(u, v, 12, 12, 3, 21067);
+          const fleckN = pNoise2(u, v, 84, 84, 21101);
+          const fleck = fleckN > 0.94 ? ((fleckN - 0.94) / 0.06) * 20 : 0;
+
+          const delta = (fiberH + fiberV) * 8 + pulp * 9 - fleck;
+          const p = idx * 4;
+          rgba[p] = clampByte(Math.round(rgb[0] + delta));
+          rgba[p + 1] = clampByte(Math.round(rgb[1] + delta * 0.88));
+          rgba[p + 2] = clampByte(Math.round(rgb[2] + delta * 0.72));
+          rgba[p + 3] = 255;
+
+          height[idx] = clamp01(0.5 + (fiberH + fiberV) * 0.16 + pulp * 0.12);
+          // §4.2 matte kraft cardboard roughness ~0.92
+          rough[idx] = clamp01(0.92 - pulp * 0.03 + (fleck > 0 ? 0.03 : 0));
+        }
+      }
+
+      calibrateRgbaMean(rgba, rgb);
+      return {
+        colorCanvas: rgbaToCanvas(rgba, w, h),
+        roughCanvas: scalarToGrayCanvas(rough, w, h),
+        normalCanvas: heightToSobelNormalCanvas(height, w, h, 1.05, true),
+      };
+    });
+  }
+
+  // =========================================================================
+  // 21. V2 AMBER GLAZE CERAMIC (飴釉陶 #7A4321 -> 流淌 #A86A34, 口沿露胎 #C9B59A, rough ~0.18)
+  // =========================================================================
+  function getAmberCeramic(baseHex = '#7A4321', flowHex = '#A86A34', clayHex = '#C9B59A') {
+    const repeat = [3, 1]; // wraps seamlessly 3x around LatheGeometry circumference; v=0..1 base-to-rim
+    return buildPbrSet(`amberCeramic:${baseHex}`, repeat, false, () => {
+      const w = scaledDim(256);
+      const h = scaledDim(256);
+      const cBase = hexToRgb(baseHex);
+      const cFlow = hexToRgb(flowHex);
+      const cClay = hexToRgb(clayHex);
+      const rgba = new Uint8ClampedArray(w * h * 4);
+      const rough = new Float32Array(w * h);
+      const height = new Float32Array(w * h);
+
+      for (let y = 0; y < h; y++) {
+        const v = y / h;
+        // Wheel-thrown subtle horizontal ribs + unglazed stoneware rim/foot accent (口沿露胎)
+        const throwRib = Math.sin(v * Math.PI * 2 * 16) * 0.5 + 0.5;
+        const rimDist = Math.abs(v - 0.89); // LatheGeometry rim zone
+        const rawClayMask = rimDist < 0.048 ? (1 - smoothstep(0.015, 0.048, rimDist)) * 0.82 : 0;
+
+        for (let x = 0; x < w; x++) {
+          const u = x / w;
+          const idx = y * w + x;
+
+          // Vertical ame-yu caramel glaze drip curtains pooling darker in valleys & glowing on ribs
+          const drip = pFbm2(u, v, 9, 3, 3, 22013) + pFbm2(u, v, 22, 6, 2, 22051) * 0.4;
+          const flowMix = clamp01(0.38 + drip * 0.95 + (throwRib - 0.5) * 0.30);
+          const kilnSpeck = pNoise2(u, v, 64, 64, 22091) > 0.95 ? -16 : 0;
+
+          let r = cBase[0] + (cFlow[0] - cBase[0]) * flowMix + kilnSpeck;
+          let g = cBase[1] + (cFlow[1] - cBase[1]) * flowMix + kilnSpeck * 0.8;
+          let b = cBase[2] + (cFlow[2] - cBase[2]) * flowMix + kilnSpeck * 0.6;
+
+          if (rawClayMask > 0) {
+            r = r + (cClay[0] - r) * rawClayMask;
+            g = g + (cClay[1] - g) * rawClayMask;
+            b = b + (cClay[2] - b) * rawClayMask;
+          }
+
+          const p = idx * 4;
+          rgba[p] = clampByte(Math.round(r));
+          rgba[p + 1] = clampByte(Math.round(g));
+          rgba[p + 2] = clampByte(Math.round(b));
+          rgba[p + 3] = 255;
+
+          height[idx] = clamp01(0.5 + (throwRib - 0.5) * 0.14 + drip * 0.18 - rawClayMask * 0.10);
+          // §4.2 glossy ame-yu glaze ~0.18, unglazed clay lip matte ~0.76
+          rough[idx] = clamp01(0.18 - flowMix * 0.04 + rawClayMask * 0.58);
+        }
+      }
+
+      return {
+        colorCanvas: rgbaToCanvas(rgba, w, h),
+        roughCanvas: scalarToGrayCanvas(rough, w, h),
+        normalCanvas: heightToSobelNormalCanvas(height, w, h, 0.85, true),
+      };
+    });
+  }
+
+  // =========================================================================
+  // 22. V2 INDIGO SASHIKO FABRIC (藍染古布 #2E3F5C + 刺子绣米白短虚线 #D8D2C4, rough ~0.85)
+  // =========================================================================
+  function getIndigoSashiko(baseHex = '#2E3F5C', stitchHex = '#D8D2C4') {
+    const repeat = [1 / 0.20, 1 / 0.20];
+    return buildPbrSet(`indigoSashiko:${baseHex}:${stitchHex}`, repeat, false, () => {
+      const w = scaledDim(256);
+      const h = scaledDim(256);
+      const cIndigo = hexToRgb(baseHex);
+      const cStitch = hexToRgb(stitchHex);
+      const rgba = new Uint8ClampedArray(w * h * 4);
+      const rough = new Float32Array(w * h);
+      const height = new Float32Array(w * h);
+
+      const threads = isMobile ? 64 : 88;
+      // Subtle traditional Japanese sashiko running-stitch columns (12 rows across 0.20m = ~16.6mm spacing)
+      const stitchCols = 12;
+      const stitchCycles = 24; // ~4mm dash + 4mm gap
+
+      for (let y = 0; y < h; y++) {
+        const v = y / h;
+        const sy = Math.abs(Math.sin(v * threads * Math.PI));
+
+        for (let x = 0; x < w; x++) {
+          const u = x / w;
+          const idx = y * w + x;
+
+          const sx = Math.abs(Math.sin(u * threads * Math.PI));
+          const parity = (Math.floor(u * threads) + Math.floor(v * threads)) & 1;
+          const yarnCrown = parity === 0 ? sx * (0.65 + 0.35 * sy) : sy * (0.65 + 0.35 * sx);
+
+          // Hand-dyed plant indigo unevenness (藍染ムラ) + slub yarn
+          const dyeMura = pFbm2(u, v, 5, 5, 3, 23017) * 16 + pFbm2(u, v, 14, 40, 2, 23053) * 10;
+
+          // Sashiko short white dashed running stitches along u (staggered between adjacent rows)
+          const rowIdx = Math.floor(v * stitchCols);
+          const rowF = (v * stitchCols) % 1;
+          const rowDist = Math.abs(rowF - 0.5);
+          const dashPhase = (u * stitchCycles + (rowIdx & 1) * 0.5) % 1;
+          // Every 2nd row carries a delicate fine running-stitch thread
+          const onRow = (rowIdx % 2 === 0) && rowDist < 0.055;
+          const inDash = dashPhase > 0.14 && dashPhase < 0.54;
+          let stitchMask = 0;
+          if (onRow && inDash) {
+            const cap = Math.min((dashPhase - 0.14) / 0.07, (0.54 - dashPhase) / 0.07, 1);
+            const prof = 1 - rowDist / 0.055;
+            stitchMask = clamp01(cap * prof * 0.88);
+          }
+
+          const weaveShade = (yarnCrown - 0.52) * 16 + dyeMura;
+          let r = cIndigo[0] + weaveShade * 0.78;
+          let g = cIndigo[1] + weaveShade * 0.88;
+          let b = cIndigo[2] + weaveShade;
+
+          if (stitchMask > 0) {
+            r = r + (cStitch[0] - r) * stitchMask;
+            g = g + (cStitch[1] - g) * stitchMask;
+            b = b + (cStitch[2] - b) * stitchMask;
+          }
+
+          const p = idx * 4;
+          rgba[p] = clampByte(Math.round(r));
+          rgba[p + 1] = clampByte(Math.round(g));
+          rgba[p + 2] = clampByte(Math.round(b));
+          rgba[p + 3] = 255;
+
+          height[idx] = clamp01(0.34 + yarnCrown * 0.38 + stitchMask * 0.24);
+          // §4.2 matte vintage homespun cotton roughness ~0.85
+          rough[idx] = clamp01(0.86 - yarnCrown * 0.06 + stitchMask * 0.04);
+        }
+      }
+
+      return {
+        colorCanvas: rgbaToCanvas(rgba, w, h),
+        roughCanvas: scalarToGrayCanvas(rough, w, h),
+        normalCanvas: heightToSobelNormalCanvas(height, w, h, 1.45, true),
+      };
+    });
+  }
+
   function dispose() {
     for (const tex of disposableTextures) {
       if (tex && typeof tex.dispose === 'function') tex.dispose();
@@ -1689,6 +2125,13 @@ export function createTextureFactory({ THREE, renderer = null, quality = 'high',
     getCeramicStoneware,
     getPlantFoliage,
     getPottingSoil,
+    getVintageBrass,
+    getNaturalOak,
+    getAgedCedar,
+    getCognacLeather,
+    getKraftPaper,
+    getAmberCeramic,
+    getIndigoSashiko,
     dispose,
   };
 }

@@ -1,13 +1,13 @@
 /* ==========================================================================
-   我的房间 · 日式古典交互鉴赏 UI 样式
+   我的房间 · 日式古典交互鉴赏 UI 样式 (V2)
    风格：日式简约 · 暖米白底 (#E9E2D2 / #F5F0E6) + 柚木棕字 (#5F3917) + 细线
    ========================================================================== */
 
 :root {
   --ui-bg-paper: #EFE9DC;
-  --ui-bg-card: rgba(246, 241, 231, 0.86);
+  --ui-bg-card: rgba(246, 241, 231, 0.88);
   --ui-bg-card-solid: #F6F1E7;
-  --ui-bg-pill: rgba(246, 241, 231, 0.82);
+  --ui-bg-pill: rgba(246, 241, 231, 0.84);
   --ui-bg-hover: rgba(152, 93, 47, 0.11);
   --ui-bg-active: #5F3917;
   --ui-text-main: #5F3917;
@@ -15,6 +15,7 @@
   --ui-text-muted: rgba(95, 57, 23, 0.48);
   --ui-text-on-dark: #F7F2E8;
   --ui-accent-teak: #985D2F;
+  --ui-accent-brass: #B08D57;
   --ui-accent-olive: #7D8458;
   --ui-border-line: rgba(95, 57, 23, 0.17);
   --ui-border-strong: rgba(95, 57, 23, 0.32);
@@ -284,8 +285,8 @@
   position: absolute;
   top: 58px;
   right: 14px;
-  width: 280px;
-  max-height: calc(100vh - 82px);
+  width: 286px;
+  max-height: calc(100vh - 96px);
   z-index: 38;
   pointer-events: auto;
   display: flex;
@@ -308,7 +309,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 14px;
+  gap: 6px;
+  padding: 10px 13px;
   border-bottom: 1px solid var(--ui-border-line);
   cursor: pointer;
   flex-shrink: 0;
@@ -317,7 +319,9 @@
 .ui-panel-title-wrap {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
 }
 
 .ui-panel-dot {
@@ -325,18 +329,24 @@
   height: 6px;
   border-radius: 50%;
   background: var(--ui-accent-teak);
+  flex-shrink: 0;
 }
 
 .ui-panel-title {
   font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .ui-panel-summary {
   font-size: 11px;
   color: var(--ui-text-sub);
-  margin-left: 4px;
+  margin-left: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ui-panel-toggle {
@@ -349,6 +359,7 @@
   color: var(--ui-text-main);
   cursor: pointer;
   transition: background 0.18s ease;
+  flex-shrink: 0;
 }
 
 .ui-panel-toggle:hover {
@@ -363,23 +374,29 @@
   border-bottom-color: transparent;
 }
 
+/* 2px ultra-thin scrollbar (#C9B8A0 per V2 §5.4) */
 .ui-panel-body {
-  padding: 12px 14px 14px;
+  padding: 11px 13px 13px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 11px;
   scrollbar-width: thin;
-  scrollbar-color: rgba(95, 57, 23, 0.22) transparent;
+  scrollbar-color: #C9B8A0 transparent;
 }
 
 .ui-panel-body::-webkit-scrollbar {
-  width: 4px;
+  width: 2px;
+}
+
+.ui-panel-body::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .ui-panel-body::-webkit-scrollbar-thumb {
-  background: rgba(95, 57, 23, 0.22);
-  border-radius: 4px;
+  background: #C9B8A0;
+  border-radius: 2px;
 }
 
 /* Panel Sections */
@@ -391,7 +408,27 @@
 
 .ui-sec + .ui-sec {
   padding-top: 10px;
-  border-top: 1px solid rgba(95, 57, 23, 0.09);
+  border-top: 1px solid rgba(95, 57, 23, 0.10);
+}
+
+.ui-sec-group-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ui-text-main);
+  letter-spacing: 0.07em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ui-sub-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ui-sub-row + .ui-sub-row {
+  margin-top: 4px;
 }
 
 .ui-sec-head {
@@ -399,18 +436,25 @@
   align-items: center;
   justify-content: space-between;
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--ui-text-sub);
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
 }
 
 .ui-sec-val {
-  font-weight: 500;
+  font-weight: 600;
+  font-size: 11.5px;
   font-variant-numeric: tabular-nums;
   color: var(--ui-text-main);
 }
 
-/* Button Grid */
+/* Button Grids (2-col, 3-col, 4-col) */
+.ui-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+}
+
 .ui-grid-3 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -420,9 +464,9 @@
 .ui-opt-btn {
   appearance: none;
   border: 1px solid var(--ui-border-line);
-  background: rgba(255, 252, 246, 0.55);
+  background: rgba(255, 252, 246, 0.58);
   border-radius: var(--ui-radius-sm);
-  padding: 6px 4px;
+  padding: 5.5px 4px;
   font-size: 12px;
   font-weight: 500;
   color: var(--ui-text-main);
@@ -452,7 +496,90 @@
 }
 
 .ui-opt-btn.is-active small {
-  color: rgba(247, 242, 232, 0.8);
+  color: rgba(247, 242, 232, 0.82);
+}
+
+/* Blind Drop Clickable Ticks (收起 · 半降 · 全降) */
+.ui-ticks {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: -1px;
+}
+
+.ui-tick-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  color: var(--ui-text-sub);
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.ui-tick-btn:hover {
+  color: var(--ui-text-main);
+  background: var(--ui-bg-hover);
+}
+
+.ui-tick-btn.is-active {
+  color: var(--ui-text-main);
+  font-weight: 600;
+  background: rgba(152, 93, 47, 0.12);
+}
+
+/* 4 Lamp Capsule Switches (吊灯 / 床头灯 / 书桌灯 / 斗柜灯) */
+.ui-lamp-pills {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.ui-lamp-pill {
+  appearance: none;
+  border: 1px solid var(--ui-border-line);
+  background: rgba(255, 252, 246, 0.55);
+  border-radius: var(--ui-radius-pill);
+  padding: 5px 2px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ui-text-sub);
+  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3.5px;
+  transition: all 0.18s ease;
+}
+
+.ui-lamp-pill::before {
+  content: '';
+  width: 5.5px;
+  height: 5.5px;
+  border-radius: 50%;
+  background: rgba(95, 57, 23, 0.25);
+  transition: background 0.18s ease, box-shadow 0.18s ease;
+  flex-shrink: 0;
+}
+
+.ui-lamp-pill:hover {
+  background: var(--ui-bg-hover);
+  color: var(--ui-text-main);
+}
+
+.ui-lamp-pill.is-on {
+  background: var(--ui-bg-active);
+  border-color: var(--ui-bg-active);
+  color: var(--ui-text-on-dark);
+}
+
+.ui-lamp-pill.is-on::before {
+  background: #F4C97E;
+  box-shadow: 0 0 5px rgba(244, 201, 126, 0.85);
 }
 
 /* Color Swatch Buttons */
@@ -461,7 +588,7 @@
   border: 1px solid var(--ui-border-line);
   background: rgba(255, 252, 246, 0.55);
   border-radius: var(--ui-radius-sm);
-  padding: 6px 5px;
+  padding: 5.5px 5px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -483,8 +610,8 @@
 }
 
 .ui-swatch-dot {
-  width: 13px;
-  height: 13px;
+  width: 12.5px;
+  height: 12.5px;
   border-radius: 50%;
   border: 1px solid rgba(40, 24, 10, 0.28);
   flex-shrink: 0;
@@ -550,17 +677,23 @@
   transform: translateX(12px);
 }
 
-/* Range Sliders */
+/* Range Sliders (hairline track, generous touch hit area) */
 .ui-range {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
+  height: 22px;
+  background: transparent;
+  outline: none;
+  margin: 0;
+  cursor: pointer;
+}
+
+.ui-range::-webkit-slider-runnable-track {
+  width: 100%;
   height: 4px;
   border-radius: 4px;
   background: rgba(95, 57, 23, 0.18);
-  outline: none;
-  margin: 4px 0 2px;
-  cursor: pointer;
 }
 
 .ui-range::-webkit-slider-thumb {
@@ -568,6 +701,7 @@
   appearance: none;
   width: 15px;
   height: 15px;
+  margin-top: -5.5px;
   border-radius: 50%;
   background: var(--ui-text-main);
   border: 2px solid #F7F2E8;
@@ -578,6 +712,13 @@
 
 .ui-range::-webkit-slider-thumb:hover {
   transform: scale(1.12);
+}
+
+.ui-range::-moz-range-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 4px;
+  background: rgba(95, 57, 23, 0.18);
 }
 
 .ui-range::-moz-range-thumb {
@@ -597,7 +738,7 @@
   border: 1px solid var(--ui-border-strong);
   background: rgba(255, 252, 246, 0.72);
   border-radius: var(--ui-radius-sm);
-  padding: 7px 12px;
+  padding: 6.5px 12px;
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.04em;
@@ -616,8 +757,48 @@
   border-color: var(--ui-bg-active);
 }
 
-/* Operation Hints inside panel */
+/* Collapsible Operation Hints Footer (default collapsed per V2 §5.4) */
+.ui-hints-fold {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ui-hints-trigger {
+  appearance: none;
+  width: 100%;
+  border: 1px solid rgba(95, 57, 23, 0.12);
+  background: rgba(95, 57, 23, 0.04);
+  border-radius: var(--ui-radius-sm);
+  padding: 5.5px 10px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ui-text-sub);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.ui-hints-trigger:hover {
+  background: var(--ui-bg-hover);
+  color: var(--ui-text-main);
+}
+
+.ui-hints-chevron {
+  display: inline-block;
+  font-size: 12px;
+  line-height: 1;
+  transition: transform 0.22s var(--ui-ease);
+}
+
+.ui-hints-fold.is-open .ui-hints-chevron {
+  transform: rotate(180deg);
+}
+
 .ui-hints {
+  display: none;
   font-size: 11px;
   line-height: 1.55;
   color: var(--ui-text-sub);
@@ -625,6 +806,10 @@
   border: 1px solid rgba(95, 57, 23, 0.10);
   border-radius: var(--ui-radius-sm);
   padding: 7px 9px;
+}
+
+.ui-hints-fold.is-open .ui-hints {
+  display: block;
 }
 
 .ui-hints div + div {
@@ -646,7 +831,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 62px 298px 28px 24px;
+  padding: 62px 306px 28px 24px;
   opacity: 0;
   visibility: hidden;
   transform: scale(0.985);
@@ -709,7 +894,7 @@
 
 .ui-floorplan-svg .fp-furniture:hover .fp-hit-stroke {
   stroke: #5F3917;
-  stroke-width: 2.2;
+  stroke-width: 4.2;
 }
 
 .ui-floorplan-caption {
@@ -942,13 +1127,13 @@
     right: 0;
     bottom: 0;
     width: 100%;
-    max-height: 60vh;
+    max-height: 64vh;
     border-radius: 16px 16px 0 0;
     border-left: none;
     border-right: none;
     border-bottom: none;
     padding-bottom: env(safe-area-inset-bottom, 0px);
-    background: rgba(246, 241, 231, 0.94);
+    background: rgba(246, 241, 231, 0.95);
   }
 
   .ui-panel-handle {
@@ -967,6 +1152,32 @@
 
   .ui-panel.is-collapsed {
     max-height: calc(46px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* 36px+ touch hit area on sliders per V2 §5.4 */
+  .ui-range {
+    height: 36px;
+  }
+
+  .ui-range::-webkit-slider-thumb {
+    width: 18px;
+    height: 18px;
+    margin-top: -7px;
+  }
+
+  .ui-range::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+  }
+
+  .ui-tick-btn {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+
+  .ui-lamp-pill {
+    padding: 7px 2px;
+    font-size: 11px;
   }
 
   /* Preset camera pills sit cleanly above collapsed bottom drawer */

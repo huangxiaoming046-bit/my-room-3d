@@ -1,8 +1,11 @@
-// Lighting, mood, shadow, environment, and post-processing configuration.
+// V2 Lighting, mood, shadow, environment, and post-processing configuration.
 // All color temperatures are specified in Kelvin (K) and converted via colorTemp.js.
 
 export const lightingConfig = {
   transitionDuration: 1.2, // seconds for smooth mood transitions
+  lampToggleDuration: 0.4, // seconds for individual lamp switch fade
+  mountTransitionDuration: 0.6, // seconds matching blind flush <-> inset slide
+  envDebounceSec: 0.30, // debounce for CubeCamera PMREM recapture on slider edits
   toneMapping: 'AgX',
 
   // Fallback room dimensions if ctx.config.room is not yet populated
@@ -25,22 +28,27 @@ export const lightingConfig = {
     },
   },
 
-  // Quality tiers matching spec Section 3 & 5.6
+  // Quality tiers matching V2 spec §5.3, §7, §8
   quality: {
     high: {
       sunShadowSize: 4096,
-      sunShadowBias: -0.00028,
-      sunShadowNormalBias: 0.011,
-      sunShadowRadius: 1.6,
+      sunShadowBias: -0.00024,
+      sunShadowNormalBias: 0.010,
+      // Flush blinds sit close to bed -> crisper penumbra (~9mm); inset sits deeper -> softer (~17mm)
+      sunShadowRadiusFlush: 1.15,
+      sunShadowRadiusInset: 2.25,
       pendantShadow: true,
-      // Softened short-range ceiling dapple shadow map (no harsh wall polka-dots)
       pendantShadowSize: 512,
       pendantShadowBias: -0.0012,
       pendantShadowNormalBias: 0.016,
       pendantShadowRadius: 4.5,
+      chestLampShadow: true,
+      chestLampShadowSize: 512,
+      chestLampShadowBias: -0.0012,
+      chestLampShadowNormalBias: 0.016,
+      chestLampShadowRadius: 3.5,
       envResolution: 128,
       envMidTransitionCapture: true,
-      maxShelfPucks: 8,
       post: {
         enabled: true,
         gtao: true,
@@ -53,17 +61,22 @@ export const lightingConfig = {
     },
     medium: {
       sunShadowSize: 2048,
-      sunShadowBias: -0.00042,
-      sunShadowNormalBias: 0.016,
-      sunShadowRadius: 1.8,
+      sunShadowBias: -0.00038,
+      sunShadowNormalBias: 0.015,
+      sunShadowRadiusFlush: 1.35,
+      sunShadowRadiusInset: 2.55,
       pendantShadow: false,
       pendantShadowSize: 0,
       pendantShadowBias: -0.0012,
       pendantShadowNormalBias: 0.018,
       pendantShadowRadius: 3.0,
+      chestLampShadow: false,
+      chestLampShadowSize: 0,
+      chestLampShadowBias: -0.0012,
+      chestLampShadowNormalBias: 0.018,
+      chestLampShadowRadius: 2.5,
       envResolution: 128,
       envMidTransitionCapture: false,
-      maxShelfPucks: 4,
       post: {
         enabled: true,
         gtao: false,
@@ -76,17 +89,22 @@ export const lightingConfig = {
     },
     low: {
       sunShadowSize: 1024,
-      sunShadowBias: -0.00065,
-      sunShadowNormalBias: 0.022,
-      sunShadowRadius: 1.5,
+      sunShadowBias: -0.00060,
+      sunShadowNormalBias: 0.020,
+      sunShadowRadiusFlush: 1.1,
+      sunShadowRadiusInset: 1.9,
       pendantShadow: false,
       pendantShadowSize: 0,
       pendantShadowBias: -0.0012,
       pendantShadowNormalBias: 0.022,
       pendantShadowRadius: 2.0,
+      chestLampShadow: false,
+      chestLampShadowSize: 0,
+      chestLampShadowBias: -0.0012,
+      chestLampShadowNormalBias: 0.022,
+      chestLampShadowRadius: 2.0,
       envResolution: 64,
       envMidTransitionCapture: false,
-      maxShelfPucks: 2,
       post: {
         enabled: false,
         gtao: false,
@@ -116,7 +134,7 @@ export const lightingConfig = {
     pendant: 2700,
     nightLamp: 2400,
     deskLamp: 3000,
-    shelfPuck: 3000,
+    chestLamp: 2400,
     tvScreen: 6500,
     hallwayDay: 5600,
     hallwayNight: 2800,
@@ -129,45 +147,55 @@ export const lightingConfig = {
     dappleDistance: 2.35,
   },
 
+  // Default lamp switch state per mood (V2 §5.4: switching mood resets lamps to mood defaults)
+  moodLampDefaults: {
+    day: { pendant: false, nightLamp: false, deskLamp: false, chestLamp: false },
+    dusk: { pendant: true, nightLamp: false, deskLamp: false, chestLamp: true },
+    night: { pendant: true, nightLamp: true, deskLamp: true, chestLamp: true },
+  },
+
   // Three mood presets: day / dusk / night
+  // Note: practical.{pendant, nightLamp, deskLamp, chestLamp} are the ON intensities for each mood;
+  // actual emitted intensity is multiplied by each lamp's smooth toggle state (0..1).
   moods: {
     day: {
-      exposure: 1.08,
-      envIntensity: 0.52,
+      // Calibrated so large exposed upper cream walls above nageshi (y > 1.95) stay airy & textured without blowing out
+      exposure: 1.03,
+      envIntensity: 0.48,
       sceneBg: '#e4dfd5',
       sun: {
         kelvin: 5450,
-        intensity: 7.2,
-        // Window is treated as south-facing: sun enters from -z, gently east (+8 deg).
-        // 38 deg elevation against 22.8 deg default blind slats gives ~42/58 crisp Venetian stripes
-        // right across the entire bed, olive duvet, and vintage rug (matching 6234...png).
+        intensity: 6.7,
+        // 38 deg elevation / +8 deg east: flush blinds at z=-0.028 project crisp parallel stripes
+        // across the entire bed, duvet, and NW corner of vintage rug while keeping bay sill warm & textured
         elevationDeg: 38,
         azimuthDeg: 8,
       },
       windowLight: {
         kelvin: 6800,
-        // Balanced against direct sun so blind stripes pop crisply on the bed without washing out
-        intensity: 3.6,
+        // Illuminates bay alcove as warm-bright light box behind flush blinds without washing out bed stripes
+        intensity: 3.35,
       },
       hemi: {
-        skyKelvin: 6600,
+        skyKelvin: 6500,
         groundHex: '#8d613b',
-        intensity: 0.36,
+        intensity: 0.34,
       },
       practical: {
-        pendant: 0.0,
-        nightLamp: 0.0,
-        deskLamp: 0.0,
-        shelfPuck: 0.0,
+        // Default OFF in day; used if user manually toggles a lamp ON during daytime
+        pendant: 3.2,
+        nightLamp: 0.72,
+        deskLamp: 2.8,
+        chestLamp: 0.92,
         tvScreen: 0.0,
-        hallway: 0.48,
+        hallway: 0.46,
         hallwayKelvin: 5600,
       },
       sky: {
         zenithHex: '#6ea8dc',
         horizonHex: '#f6f3eb',
         sunGlowHex: '#fff9ea',
-        brightness: 2.4,
+        brightness: 2.30,
         haze: 0.36,
         treeTintHex: '#4f6948',
         bldgTintHex: '#bcb6aa',
@@ -175,29 +203,29 @@ export const lightingConfig = {
         cloudOpacity: 0.32,
       },
       post: {
-        bloomStrength: 0.13,
-        bloomRadius: 0.55,
-        bloomThreshold: 1.22,
+        bloomStrength: 0.12,
+        bloomRadius: 0.52,
+        bloomThreshold: 1.28,
         vignette: 0.09,
         saturation: 1.04,
       },
     },
 
     dusk: {
-      exposure: 1.00,
-      envIntensity: 0.46,
+      exposure: 0.99,
+      envIntensity: 0.44,
       sceneBg: '#2e272a',
       sun: {
         kelvin: 3400,
-        intensity: 6.4,
-        // Low 11.5 deg golden-hour sun gives crisp contrast against 22.8 deg slats and drags
-        // long warm amber stripes across bed, rug, floor, and desk.
+        intensity: 6.3,
+        // V2 §5.3: azimuth +14 deg sweeps long golden-hour blind stripes directly across
+        // the west-wall vintage oak ladder shelf, aged cedar crate, rug, floor, and desk
         elevationDeg: 11.5,
-        azimuthDeg: 9,
+        azimuthDeg: 14,
       },
       windowLight: {
         kelvin: 4300,
-        intensity: 1.95,
+        intensity: 1.9,
       },
       hemi: {
         skyKelvin: 4700,
@@ -205,11 +233,12 @@ export const lightingConfig = {
         intensity: 0.21,
       },
       practical: {
-        pendant: 1.35,
-        nightLamp: 0.36,
-        deskLamp: 1.5,
-        shelfPuck: 0.72,
-        tvScreen: 0.16,
+        // Default dusk: pendant + chestLamp ON; nightLamp/deskLamp ready if manually toggled ON
+        pendant: 1.45,
+        nightLamp: 0.65,
+        deskLamp: 2.6,
+        chestLamp: 0.92,
+        tvScreen: 0.14,
         hallway: 0.32,
         hallwayKelvin: 3300,
       },
@@ -217,7 +246,7 @@ export const lightingConfig = {
         zenithHex: '#354370',
         horizonHex: '#f49042',
         sunGlowHex: '#ffc16e',
-        brightness: 2.0,
+        brightness: 1.95,
         haze: 0.46,
         treeTintHex: '#2f2926',
         bldgTintHex: '#594a52',
@@ -225,42 +254,42 @@ export const lightingConfig = {
         cloudOpacity: 0.42,
       },
       post: {
-        bloomStrength: 0.15,
-        bloomRadius: 0.58,
-        bloomThreshold: 1.08,
+        bloomStrength: 0.14,
+        bloomRadius: 0.56,
+        bloomThreshold: 1.12,
         vignette: 0.15,
         saturation: 1.06,
       },
     },
 
     night: {
-      exposure: 1.06,
-      envIntensity: 0.42,
+      exposure: 1.05,
+      envIntensity: 0.40,
       sceneBg: '#131720',
       sun: {
         kelvin: 3200,
         intensity: 0.0,
         elevationDeg: 10,
-        azimuthDeg: 10,
+        azimuthDeg: 14,
       },
       windowLight: {
         kelvin: 9500,
-        intensity: 0.58,
+        intensity: 0.56,
       },
       hemi: {
         skyKelvin: 5400,
-        groundHex: '#52361f',
-        intensity: 0.16,
+        groundHex: '#543820',
+        intensity: 0.17,
       },
       practical: {
-        pendant: 6.0,
-        // Gentle warm bedside pool — never blows out east wall into a white blob
-        nightLamp: 0.92,
-        // Strong cozy desk work pool matching reference 2/3
+        // Four balanced warm pools: center (pendant), east (nightLamp), south (deskLamp), west (chestLamp)
+        pendant: 5.8,
+        nightLamp: 0.96,
         deskLamp: 5.0,
-        shelfPuck: 2.25,
-        tvScreen: 0.65,
-        hallway: 0.58,
+        // ~1.1x-1.25x of nightLamp (decay 2, distance 2.8): lifts west wall art & ladder shelf warmly
+        chestLamp: 1.28,
+        tvScreen: 0.55,
+        hallway: 0.56,
         hallwayKelvin: 2750,
       },
       sky: {
@@ -275,9 +304,9 @@ export const lightingConfig = {
         cloudOpacity: 0.16,
       },
       post: {
-        bloomStrength: 0.15,
-        bloomRadius: 0.58,
-        bloomThreshold: 1.08,
+        bloomStrength: 0.14,
+        bloomRadius: 0.56,
+        bloomThreshold: 1.10,
         vignette: 0.20,
         saturation: 1.05,
       },

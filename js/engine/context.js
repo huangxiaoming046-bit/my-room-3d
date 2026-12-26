@@ -111,8 +111,17 @@ export function createContext({ renderer, scene, camera, canvas, quality, isMobi
     showLabels: false,
     mode: '3d',
     view: 'orbit',
+    blindMount: 'flush',
+    blindDrop: 1,
     blindTilt: 35,
+    doorAngle: 35,
     lightIntensity: 1.0,
+    lamps: {
+      pendant: false,
+      nightLamp: false,
+      deskLamp: false,
+      chestLamp: false,
+    },
   };
 
   const ctx = {
@@ -250,8 +259,32 @@ export function createContext({ renderer, scene, camera, canvas, quality, isMobi
         ctx.state.mood = data;
       } else if (evt === 'wallScheme' && typeof data === 'string') {
         ctx.state.wallScheme = data;
+      } else if (evt === 'blindMount' && (data === 'flush' || data === 'inset')) {
+        ctx.state.blindMount = data;
+      } else if (evt === 'blindDrop') {
+        const dropVal = typeof data === 'number' ? data : (data && typeof data.drop === 'number' ? data.drop : null);
+        if (dropVal !== null && Number.isFinite(dropVal)) {
+          const clamped = Math.max(0, Math.min(1, dropVal));
+          ctx.state.blindDrop = clamped;
+          if (typeof data === 'number') {
+            data = clamped;
+          } else {
+            data = { ...data, drop: clamped };
+          }
+        }
       } else if (evt === 'blindTilt' && typeof data === 'number') {
         ctx.state.blindTilt = data;
+      } else if (evt === 'doorAngle') {
+        const angVal = typeof data === 'number' ? data : (data && typeof data.angle === 'number' ? data.angle : null);
+        if (angVal !== null && Number.isFinite(angVal)) {
+          const clamped = Math.max(0, Math.min(85, angVal));
+          ctx.state.doorAngle = clamped;
+          data = clamped;
+        }
+      } else if (evt === 'lampToggle' && data && typeof data.id === 'string') {
+        if (data.id in ctx.state.lamps) {
+          ctx.state.lamps[data.id] = Boolean(data.on);
+        }
       } else if (evt === 'lightIntensity' && typeof data === 'number') {
         ctx.state.lightIntensity = data;
       } else if (evt === 'quality' && typeof data === 'string') {

@@ -73,10 +73,15 @@ export function buildDeskArea(ctx, cfg, bookCollector) {
     });
   }
 
-  // 桌下左侧白色矮收纳柜（参考 2.png 桌下白色立柜，靠西端 x=0.14..0.44，不挡 x=0.90 椅位）
-  batch.addBox('plastic_white', 0.30, 0.48, 0.42, {
-    pos: [0.28, 0.255, 4.06],
+  // 桌下左侧深铁灰哑光矮机箱/旧杉木收纳箱（V2 移除扎眼纯白塑料方块，靠西端 x=0.14..0.44 不挡 x=0.90 椅位）
+  batch.addBox('metal_black', 0.30, 0.44, 0.42, {
+    pos: [0.28, 0.235, 4.06],
     radius: 0.008,
+  });
+  batch.addBox('wood_aged_cedar', 0.28, 0.018, 0.40, {
+    pos: [0.28, 0.464, 4.06],
+    grain: 'z',
+    radius: 0.004,
   });
   for (const cx of [0.17, 0.39]) {
     for (const cz of [3.89, 4.23]) {
@@ -711,8 +716,8 @@ export function buildDeskArea(ctx, cfg, bookCollector) {
         radius: 0.002,
       });
     }
-    // 上层板放置收纳盒与画框
-    batch.addBox('plastic_white', 0.30, 0.16, 0.16, {
+    // 上层板放置牛皮纸收纳盒、藤编筐与木盒（V2 退场白色塑料盒）
+    batch.addBox('paper_kraft', 0.30, 0.16, 0.16, {
       pos: [0.64, yHigh + 0.08, wallZ - 0.10],
       radius: 0.006,
     });

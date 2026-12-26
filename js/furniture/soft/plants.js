@@ -259,13 +259,13 @@ export function buildPlants(ctx, cfg) {
   soilParts.push(createSoilGeometry(po.potRadius, po.potHeight, po.x, po.y, po.z));
 
   const pothosVineSpecs = [
-    // Trailing toward +Z (front of bay window sill, gently cascading)
+    // Trailing toward +Z (front of bay window sill, strictly clamped z <= -0.11 to clear flush blinds!)
     [
       [0.01, 0.095, 0.01],
       [0.03, 0.145, 0.06],
       [0.06, 0.105, 0.13],
-      [0.08, 0.038, 0.21],
-      [0.09, 0.014, 0.29],
+      [0.08, 0.038, 0.20],
+      [0.09, 0.014, 0.25],
     ],
     // Trailing toward +X/+Z onto the cushion corner
     [
@@ -303,7 +303,9 @@ export function buildPlants(ctx, cfg) {
 
   const heartTransforms = [];
   pothosVineSpecs.forEach((vPts, vi) => {
-    const pts = vPts.map(([dx, dy, dz]) => new THREE.Vector3(po.x + dx, po.y + dy, po.z + dz));
+    const pts = vPts.map(
+      ([dx, dy, dz]) => new THREE.Vector3(po.x + dx, po.y + dy, Math.min(-0.11, po.z + dz))
+    );
     const curve = new THREE.CatmullRomCurve3(pts);
     stemParts.push(new THREE.TubeGeometry(curve, 12, 0.0022, 5, false));
 

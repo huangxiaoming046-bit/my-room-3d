@@ -1,5 +1,5 @@
 /**
- * UI 主入口：导出 createUI(ctx) -> { update(dt), setProgress, flyTo, setMode, setView }
+ * UI 主入口 (V2)：导出 createUI(ctx) -> { update(dt), setProgress, flyTo, setMode, setView }
  * 同时重导出加载页 setProgress(p, text) 供 core 调用。
  */
 
@@ -14,7 +14,6 @@ export { setProgress };
 export function createUI(ctx) {
   const appEl = document.getElementById('app') || document.body;
 
-  // 清理可能重复挂载的旧 UI 容器
   const old = document.getElementById('ui-root');
   if (old && old.parentNode) old.parentNode.removeChild(old);
 
@@ -23,7 +22,6 @@ export function createUI(ctx) {
   uiRoot.className = 'ui-root';
   appEl.appendChild(uiRoot);
 
-  // 轻量提示条
   const toastEl = document.createElement('div');
   toastEl.className = 'ui-toast';
   uiRoot.appendChild(toastEl);
@@ -80,8 +78,8 @@ export function createUI(ctx) {
   function update(dt) {
     controls.update(dt);
     labels.update();
-    if (panelApi && panelApi.checkExternalStateSync) {
-      panelApi.checkExternalStateSync();
+    if (panelApi && panelApi.update) {
+      panelApi.update(dt);
     }
   }
 

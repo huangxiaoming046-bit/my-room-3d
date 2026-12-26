@@ -124,8 +124,8 @@ export function buildTvUnit(ctx, cfg, bookCollector) {
         allowLean: false,
       });
     } else {
-      // 第 3 格内放白色收纳盒轮廓
-      batch.addBox('plastic_white', 0.19, 0.13, 0.20, {
+      // 第 3 格内放牛皮纸档案盒（V2 退场白色塑料盒）
+      batch.addBox('paper_kraft', 0.19, 0.13, 0.20, {
         pos: [minX + 0.14, bodyBottomY + boardT + 0.065, bayMidZ],
         radius: 0.006,
       });

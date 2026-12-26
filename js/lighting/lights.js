@@ -1,12 +1,14 @@
-// Scene light rig:
+// V2 Scene light rig:
 // - Sun DirectionalLight (from north bay window treated as south-facing: -z, slightly east +x)
-// - Window skylight RectAreaLight (with RectAreaLightUniformsLib.init())
+//   Shadow penumbra radius adapts dynamically to blindMount ('flush' sharp vs 'inset' soft)
+// - Window skylight RectAreaLight (with RectAreaLightUniformsLib.init()), modulated softly by blindDrop
 // - Soft HemisphereLight bounce fill
-// - Subtle hallway spill light outside the half-open east door
-// - Practical night/dusk lights bound dynamically to ctx.anchors:
-//   pendant (2700K split into smooth main PointLight + subtle short-range ceiling-dapple PointLight on high),
-//   nightLamp (2400K soft bedside PointLight), deskLamp (3000K SpotLight),
-//   shelfPuck_* (3000K SpotLights), tvScreen (6500K outward-facing SpotLight — zero self-reflection on screen).
+// - Subtle hallway spill light outside the east door, modulated by doorAngle (0 when closed!)
+// - Practical indoor lights bound dynamically to ctx.anchors (4-direction night composition):
+//   pendant (2700K center, smooth main + soft ceiling dapple on high),
+//   nightLamp (2400K east bedside), deskLamp (3000K south desk SpotLight),
+//   chestLamp (2400K west chest PointLight with soft shadow on high),
+//   tvScreen (6500K outward-facing SpotLight — zero self-reflection on screen).
 
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { kelvinToColor } from './colorTemp.js';
@@ -63,7 +65,7 @@ export function createLightRig(ctx, cfg) {
   const frustum = cfg.sunShadowFrustum;
 
   // --- 1. Sun DirectionalLight ---
-  const sunLight = new THREE.DirectionalLight(0xfff5e4, 6.8);
+  const sunLight = new THREE.DirectionalLight(0xfff5e4, 6.7);
   sunLight.name = 'sun_directional';
   sunLight.castShadow = true;
   sunLight.target.position.copy(roomTarget);
@@ -82,8 +84,8 @@ export function createLightRig(ctx, cfg) {
 
   // --- 2. Window Skylight RectAreaLight ---
   // Emits along local -Z; Y-rotation PI turns -Z into +Z (into room),
-  // X-rotation -0.18 tilts ~10 deg downward onto bed, rug, and floor.
-  const windowLight = new THREE.RectAreaLight(0xeef6ff, 3.6, bayWidth, bayHeight);
+  // X-rotation -0.18 tilts ~10 deg downward onto bay alcove, bed, rug, and floor.
+  const windowLight = new THREE.RectAreaLight(0xeef6ff, 3.35, bayWidth, bayHeight);
   windowLight.name = 'window_skylight';
   windowLight.position.set(bayCenterX, bayCenterY, bayZOuter + 0.05);
   windowLight.rotation.order = 'YXZ';
@@ -98,18 +100,18 @@ export function createLightRig(ctx, cfg) {
   root.add(windowLight);
 
   // --- 3. Hemisphere Bounce Fill ---
-  const hemiLight = new THREE.HemisphereLight(0xf3f7ff, 0x8d613b, 0.36);
+  const hemiLight = new THREE.HemisphereLight(0xf3f7ff, 0x8d613b, 0.34);
   hemiLight.name = 'hemi_bounce';
   hemiLight.position.set(roomW * 0.5, 2.7, roomD * 0.5);
   root.add(hemiLight);
 
-  // --- 4. Hallway ambient fill outside half-open east door ---
+  // --- 4. Hallway ambient fill outside east door (zero bleed when door is closed) ---
   const doorCfg = room.door || cfg.roomDefaults.door;
   const doorZ =
     doorCfg.z0 !== undefined && doorCfg.z1 !== undefined
       ? (doorCfg.z0 + doorCfg.z1) * 0.5
       : (doorCfg.zCenter ?? 2.54);
-  const hallwayLight = new THREE.PointLight(0xfff1dc, 0.48, 5.5, 1.8);
+  const hallwayLight = new THREE.PointLight(0xfff1dc, 0.46, 5.5, 1.8);
   hallwayLight.name = 'hallway_fill';
   hallwayLight.position.set(roomW + 1.05, 2.15, doorZ);
   hallwayLight.castShadow = false;
@@ -125,13 +127,26 @@ export function createLightRig(ctx, cfg) {
     pendantDapple: null,
     nightLamp: null,
     deskLamp: null,
-    shelfPucks: [],
+    chestLamp: null,
     tvScreen: null,
   };
 
   let currentQuality = ctx.quality || 'high';
   let elapsedTime = 0;
   let lastTvBaseIntensity = 0;
+
+  // Dynamic room geometry states that affect light propagation
+  let mountBlend = ctx.state?.blindMount === 'inset' ? 1.0 : 0.0; // 0 = flush, 1 = inset
+  let targetMountBlend = mountBlend;
+  let blindDrop = typeof ctx.state?.blindDrop === 'number' ? ctx.state.blindDrop : 1.0;
+  let doorAngle = typeof ctx.state?.doorAngle === 'number' ? ctx.state.doorAngle : 35;
+
+  function applySunShadowRadius() {
+    const qCfg = cfg.quality[currentQuality] || cfg.quality.high;
+    const rFlush = qCfg.sunShadowRadiusFlush ?? 1.15;
+    const rInset = qCfg.sunShadowRadiusInset ?? 2.25;
+    sunLight.shadow.radius = rFlush + (rInset - rFlush) * mountBlend;
+  }
 
   function clearPracticals() {
     while (practicalGroup.children.length > 0) {
@@ -145,7 +160,7 @@ export function createLightRig(ctx, cfg) {
     practicals.pendantDapple = null;
     practicals.nightLamp = null;
     practicals.deskLamp = null;
-    practicals.shelfPucks = [];
+    practicals.chestLamp = null;
     practicals.tvScreen = null;
   }
 
@@ -168,17 +183,13 @@ export function createLightRig(ctx, cfg) {
       }
     }
 
-    // 5a. Pendant (rattan woven chandelier, 2700K)
-    // Split into:
-    //  - pendantMain (84%, non-shadow-casting): smooth warm fill through open bottom & diffused weave
-    //  - pendantDapple (16%, short-range shadow on high): gentle soft weave dapple kissing ceiling & upper walls
+    // 5a. Pendant (center rattan chandelier, 2700K)
     if (anchors.pendant) {
       const pos = getAnchorWorldPosition(THREE, anchors.pendant);
       if (pos) {
         const mainLight = new THREE.PointLight(0xffb86c, 0, 9.5, 2.0);
         mainLight.name = 'practical_pendant_main';
         kelvinToColor(THREE, cfg.practicalKelvin.pendant, mainLight.color);
-        // Slightly lower toward open bottom of double rattan shade
         mainLight.position.set(pos.x, pos.y - 0.04, pos.z);
         mainLight.castShadow = false;
         practicalGroup.add(mainLight);
@@ -205,8 +216,7 @@ export function createLightRig(ctx, cfg) {
       }
     }
 
-    // 5b. Bedside Mushroom Lamp (2400K soft amber PointLight)
-    // Pull slightly inward from east wall and soften decay to prevent white hot-spot blowout on wall
+    // 5b. Bedside Mushroom Lamp (east, 2400K soft amber PointLight)
     if (anchors.nightLamp) {
       const pos = getAnchorWorldPosition(THREE, anchors.nightLamp);
       if (pos) {
@@ -224,7 +234,7 @@ export function createLightRig(ctx, cfg) {
       }
     }
 
-    // 5c. Monitor Desk Lamp (3000K downward SpotLight)
+    // 5c. Monitor Desk Lamp (south, 3000K downward SpotLight)
     if (anchors.deskLamp) {
       const pos = getAnchorWorldPosition(THREE, anchors.deskLamp);
       if (pos) {
@@ -232,7 +242,6 @@ export function createLightRig(ctx, cfg) {
         light.name = 'practical_deskLamp';
         kelvinToColor(THREE, cfg.practicalKelvin.deskLamp, light.color);
         light.position.copy(pos);
-        // Aim down onto desk keyboard/mat area (slightly north of south wall desk)
         light.target.position.set(pos.x, 0.72, Math.max(3.6, pos.z - 0.16));
         light.castShadow = false;
         practicalGroup.add(light);
@@ -241,40 +250,36 @@ export function createLightRig(ctx, cfg) {
       }
     }
 
-    // 5d. Bookshelf Under-Shelf Puck Lights (shelfPuck_*)
-    const puckKeys = Object.keys(anchors)
-      .filter((k) => k.startsWith('shelfPuck_'))
-      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    // 5d. Vintage Chest Table Lamp (west, 2400K PointLight — V2 §7)
+    // Illuminates Wall Art A/B and lower half of vintage oak ladder shelf warmly.
+    // High quality enables soft shadows; near=0.15 clears the φ0.26m pleated shade cleanly.
+    if (anchors.chestLamp) {
+      const pos = getAnchorWorldPosition(THREE, anchors.chestLamp);
+      if (pos) {
+        const light = new THREE.PointLight(0xffa44b, 0, 2.8, 2.0);
+        light.name = 'practical_chestLamp';
+        kelvinToColor(THREE, cfg.practicalKelvin.chestLamp, light.color);
+        // Gently clear west wall (x=0) so wall art & plaster glow warmly without white hot-spot
+        light.position.set(Math.max(pos.x, 0.25), pos.y, pos.z);
 
-    if (puckKeys.length > 0) {
-      const maxPucks = qCfg.maxShelfPucks || 6;
-      const step = puckKeys.length > maxPucks ? puckKeys.length / maxPucks : 1;
-      const selectedKeys = [];
-      for (let i = 0; i < Math.min(puckKeys.length, maxPucks); i++) {
-        selectedKeys.push(puckKeys[Math.floor(i * step)]);
-      }
+        const useShadow = Boolean(qCfg.chestLampShadow);
+        light.castShadow = useShadow;
+        if (useShadow) {
+          const mapSize = qCfg.chestLampShadowSize || 512;
+          light.shadow.mapSize.set(mapSize, mapSize);
+          light.shadow.camera.near = 0.15;
+          light.shadow.camera.far = 3.0;
+          light.shadow.bias = qCfg.chestLampShadowBias;
+          light.shadow.normalBias = qCfg.chestLampShadowNormalBias;
+          light.shadow.radius = qCfg.chestLampShadowRadius ?? 3.5;
+        }
 
-      const compensation = puckKeys.length / selectedKeys.length;
-
-      for (const key of selectedKeys) {
-        const pos = getAnchorWorldPosition(THREE, anchors[key]);
-        if (!pos) continue;
-        const spot = new THREE.SpotLight(0xffcb8a, 0, 2.0, Math.PI * 0.38, 0.82, 1.9);
-        spot.name = `practical_${key}`;
-        kelvinToColor(THREE, cfg.practicalKelvin.shelfPuck, spot.color);
-        spot.position.copy(pos);
-        spot.target.position.set(Math.max(0.05, pos.x - 0.04), pos.y - 0.65, pos.z);
-        spot.castShadow = false;
-        spot.userData.weight = Math.min(1.6, Math.sqrt(compensation));
-        practicalGroup.add(spot);
-        practicalGroup.add(spot.target);
-        practicals.shelfPucks.push(spot);
+        practicalGroup.add(light);
+        practicals.chestLamp = light;
       }
     }
 
     // 5e. TV Screen Subtle Glow (6500K outward SpotLight facing +x into room)
-    // Using an outward SpotLight right at screen face illuminates the bed/cabinet
-    // while casting ZERO backwards glare/white-dot reflection onto the TV glass itself.
     if (anchors.tvScreen) {
       const pos = getAnchorWorldPosition(THREE, anchors.tvScreen);
       if (pos) {
@@ -295,7 +300,6 @@ export function createLightRig(ctx, cfg) {
     currentQuality = q || 'high';
     const qCfg = cfg.quality[currentQuality] || cfg.quality.high;
 
-    // Update sun shadow map size, bias & PCF soft radius
     const sz = qCfg.sunShadowSize || 2048;
     if (sunLight.shadow.mapSize.x !== sz || sunLight.shadow.mapSize.y !== sz) {
       sunLight.shadow.mapSize.set(sz, sz);
@@ -306,32 +310,51 @@ export function createLightRig(ctx, cfg) {
     }
     sunLight.shadow.bias = qCfg.sunShadowBias;
     sunLight.shadow.normalBias = qCfg.sunShadowNormalBias;
-    sunLight.shadow.radius = qCfg.sunShadowRadius ?? 1.6;
+    applySunShadowRadius();
 
-    // Rebind practicals so pendant shadow & puck count match quality tier
     bindAnchors();
+  }
+
+  function setBlindMount(mount, instant = false) {
+    targetMountBlend = mount === 'inset' ? 1.0 : 0.0;
+    if (instant) {
+      mountBlend = targetMountBlend;
+      applySunShadowRadius();
+    }
+  }
+
+  function setBlindDrop(drop) {
+    if (typeof drop === 'number' && Number.isFinite(drop)) {
+      blindDrop = Math.max(0, Math.min(1, drop));
+    }
+  }
+
+  function setDoorAngle(deg) {
+    if (typeof deg === 'number' && Number.isFinite(deg)) {
+      doorAngle = Math.max(0, Math.min(85, deg));
+    }
   }
 
   const tmpSunDir = new THREE.Vector3();
 
   /**
-   * Apply interpolated lighting state.
+   * Apply interpolated lighting state & individual lamp toggle levels.
    * @param {object} s blended mood state
    * @param {number} lightMultiplier user slider (0.3..1.8, default 1.0)
+   * @param {{ pendant: number, nightLamp: number, deskLamp: number, chestLamp: number }} lampLevels
    * @returns {THREE.Vector3} normalized direction TOWARD the sun (for exterior sky shader)
    */
-  function applyState(s, lightMultiplier = 1.0) {
+  function applyState(s, lightMultiplier = 1.0, lampLevels = null) {
     const mult = Math.max(0.2, Math.min(2.5, lightMultiplier));
     const qCfg = cfg.quality[currentQuality] || cfg.quality.high;
     const split = cfg.pendantSplit || { mainRatio: 0.84, dappleRatio: 0.16 };
+    const lv = lampLevels || { pendant: 1, nightLamp: 1, deskLamp: 1, chestLamp: 1 };
 
     // --- Sun position from elevation & azimuth ---
-    // Azimuth 0 = straight north (-z). Positive azimuth = slightly east (+x, -z).
     const elevRad = THREE.MathUtils.degToRad(s.sunElevationDeg);
     const azimRad = THREE.MathUtils.degToRad(s.sunAzimuthDeg);
     const cosEl = Math.cos(elevRad);
 
-    // Direction FROM room center TOWARD sun
     tmpSunDir.set(
       Math.sin(azimRad) * cosEl,
       Math.sin(elevRad),
@@ -343,22 +366,25 @@ export function createLightRig(ctx, cfg) {
     const sunInt = s.sunIntensity * mult;
     sunLight.intensity = sunInt;
     sunLight.castShadow = sunInt > 0.02;
+    applySunShadowRadius();
 
-    // --- Window RectAreaLight ---
+    // --- Window RectAreaLight (slightly brighter as blinds retract) ---
+    const dropOpenBoost = 0.90 + 0.22 * (1.0 - blindDrop);
     kelvinToColor(THREE, s.windowKelvin, windowLight.color);
-    windowLight.intensity = s.windowIntensity * mult;
+    windowLight.intensity = s.windowIntensity * dropOpenBoost * mult;
 
     // --- Hemisphere bounce ---
     kelvinToColor(THREE, s.hemiSkyKelvin, hemiLight.color);
     hemiLight.groundColor.copy(s.hemiGround);
     hemiLight.intensity = s.hemiIntensity * (0.65 + 0.35 * mult);
 
-    // --- Hallway fill ---
+    // --- Hallway fill (smoothly attenuated to 0 when east door closes at 0 deg) ---
+    const doorOpenFactor = Math.max(0, Math.min(1, doorAngle / 30));
     kelvinToColor(THREE, s.hallwayKelvin, hallwayLight.color);
-    hallwayLight.intensity = s.hallwayIntensity * mult;
+    hallwayLight.intensity = s.hallwayIntensity * doorOpenFactor * mult;
 
-    // --- Practical indoor fixtures ---
-    const totalPendant = s.pendantIntensity * mult;
+    // --- Practical indoor fixtures (each scaled by its own 0..1 smooth switch level) ---
+    const totalPendant = s.pendantIntensity * (lv.pendant ?? 0) * mult;
     const hasDapple = Boolean(practicals.pendantDapple && qCfg.pendantShadow);
     if (practicals.pendantMain) {
       practicals.pendantMain.intensity = hasDapple
@@ -368,20 +394,21 @@ export function createLightRig(ctx, cfg) {
     if (practicals.pendantDapple) {
       const dInt = totalPendant * split.dappleRatio;
       practicals.pendantDapple.intensity = dInt;
-      // Only pay 6-face cubemap shadow cost when pendant is actually lit & quality is high
-      practicals.pendantDapple.castShadow = Boolean(qCfg.pendantShadow) && dInt > 0.05;
+      practicals.pendantDapple.castShadow = Boolean(qCfg.pendantShadow) && dInt > 0.04;
     }
 
     if (practicals.nightLamp) {
-      practicals.nightLamp.intensity = s.nightLampIntensity * mult;
+      practicals.nightLamp.intensity = s.nightLampIntensity * (lv.nightLamp ?? 0) * mult;
     }
 
     if (practicals.deskLamp) {
-      practicals.deskLamp.intensity = s.deskLampIntensity * mult;
+      practicals.deskLamp.intensity = s.deskLampIntensity * (lv.deskLamp ?? 0) * mult;
     }
 
-    for (const puck of practicals.shelfPucks) {
-      puck.intensity = s.shelfPuckIntensity * (puck.userData.weight || 1.0) * mult;
+    if (practicals.chestLamp) {
+      const cInt = s.chestLampIntensity * (lv.chestLamp ?? 0) * mult;
+      practicals.chestLamp.intensity = cInt;
+      practicals.chestLamp.castShadow = Boolean(qCfg.chestLampShadow) && cInt > 0.03;
     }
 
     lastTvBaseIntensity = s.tvScreenIntensity * mult;
@@ -394,6 +421,18 @@ export function createLightRig(ctx, cfg) {
 
   function update(dt) {
     elapsedTime += dt;
+
+    // Smoothly transition shadow penumbra radius when blindMount slides between flush and inset
+    if (Math.abs(mountBlend - targetMountBlend) > 0.0005) {
+      const step = dt / Math.max(0.05, cfg.mountTransitionDuration || 0.6);
+      if (mountBlend < targetMountBlend) {
+        mountBlend = Math.min(targetMountBlend, mountBlend + step);
+      } else {
+        mountBlend = Math.max(targetMountBlend, mountBlend - step);
+      }
+      applySunShadowRadius();
+    }
+
     // Subtle living shimmer on TV screen glow at dusk/night
     if (practicals.tvScreen && lastTvBaseIntensity > 0.01) {
       const shimmer = 1.0 + 0.045 * Math.sin(elapsedTime * 1.9) + 0.025 * Math.sin(elapsedTime * 4.3);
@@ -420,6 +459,9 @@ export function createLightRig(ctx, cfg) {
     practicals,
     bindAnchors,
     setQuality,
+    setBlindMount,
+    setBlindDrop,
+    setDoorAngle,
     applyState,
     update,
     dispose,

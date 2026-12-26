@@ -1,6 +1,6 @@
 /**
- * 预设机位与视角配置（单位：米；原点 = 房间内墙西北角地面，+x 东，+z 南，+y 上）
- * 包含 5 个主预设机位 + 2D 平面图各家具点击聚焦机位。
+ * 预设机位与视角配置 V2（单位：米；原点 = 房间内墙西北角地面，+x 东，+z 南，+y 上）
+ * 包含 5 个主预设机位 + 2D 平面图与 V2 终审各家具专属聚焦机位（西墙三件套、和洋衣柜及柜顶堆叠等）。
  */
 
 export const CAMERAS = {
@@ -21,7 +21,7 @@ export const CAMERAS = {
     walkSpeed: 1.85,
     sprintMultiplier: 1.75,
     spawnPosition: [1.58, 1.55, 2.48],
-    spawnYaw: 0.48, // 面向西北（床与飘窗方向）
+    spawnYaw: 0.48,
     spawnPitch: -0.05,
   },
 
@@ -40,7 +40,7 @@ export const CAMERAS = {
       id: 'door',
       name: '门口全景',
       position: [2.22, 1.52, 2.52],
-      target: [1.02, 1.00, 1.28],
+      target: [0.96, 1.04, 1.42],
     },
     {
       id: 'bedTv',
@@ -57,8 +57,9 @@ export const CAMERAS = {
     {
       id: 'bay',
       name: '飘窗回望',
-      position: [1.36, 1.30, -0.22],
-      target: [1.40, 1.00, 3.05],
+      // V2 齐平百叶在 z=-0.028，机位置于 z=0.16 室内侧确保齐平/内嵌两档均无遮挡
+      position: [1.38, 1.32, 0.16],
+      target: [1.38, 1.04, 3.05],
     },
     {
       id: 'overview',
@@ -68,12 +69,12 @@ export const CAMERAS = {
     },
   ],
 
-  // 2D 平面图家具点击专属聚焦机位（支持别名映射）
+  // 2D 平面图家具点击与终审特写专属聚焦机位（支持别名映射）
   targets: {
     door: {
       presetId: 'door',
       position: [2.22, 1.52, 2.52],
-      target: [1.02, 1.00, 1.28],
+      target: [0.96, 1.04, 1.42],
     },
     bed: {
       presetId: 'door',
@@ -95,10 +96,53 @@ export const CAMERAS = {
       position: [2.28, 1.06, 0.84],
       target: [0.16, 0.86, 0.74],
     },
+    // 西墙三件套全景特写（斗柜 + 梯形细柱层架 + 木箱堆叠，对应 V2 §9 #8）
+    westWall: {
+      presetId: null,
+      position: [2.24, 1.26, 2.56],
+      target: [0.20, 1.02, 2.56],
+    },
+    ladderShelf: {
+      presetId: null,
+      position: [2.24, 1.26, 2.56],
+      target: [0.20, 1.02, 2.56],
+    },
     bookshelf: {
       presetId: null,
-      position: [2.22, 1.38, 2.56],
-      target: [0.18, 1.30, 2.58],
+      position: [2.24, 1.26, 2.56],
+      target: [0.20, 1.02, 2.56],
+    },
+    // 中古斗柜 + 斗柜台灯 + 错位画框特写
+    chest: {
+      presetId: null,
+      position: [1.88, 1.22, 2.04],
+      target: [0.20, 0.96, 1.83],
+    },
+    tansu: {
+      presetId: null,
+      position: [1.88, 1.22, 2.04],
+      target: [0.20, 0.96, 1.83],
+    },
+    chestLamp: {
+      presetId: null,
+      position: [1.88, 1.22, 2.04],
+      target: [0.20, 1.06, 1.76],
+    },
+    // 旧杉木果箱 + 藤盖筐 + 木壳收音机 + 藍染挂布特写
+    crates: {
+      presetId: null,
+      position: [1.76, 1.16, 3.16],
+      target: [0.20, 0.88, 3.36],
+    },
+    crateStack: {
+      presetId: null,
+      position: [1.76, 1.16, 3.16],
+      target: [0.20, 0.88, 3.36],
+    },
+    woodCrates: {
+      presetId: null,
+      position: [1.76, 1.16, 3.16],
+      target: [0.20, 0.88, 3.36],
     },
     desk: {
       presetId: 'desk',
@@ -110,15 +154,27 @@ export const CAMERAS = {
       position: [1.78, 1.42, 2.28],
       target: [0.82, 1.12, 4.02],
     },
+    // 东墙 1.80m 和洋折衷衣柜 + 柜顶日杂堆叠
     oshiire: {
       presetId: null,
-      position: [0.92, 1.38, 2.52],
-      target: [2.46, 1.24, 3.68],
+      position: [0.86, 1.42, 2.56],
+      target: [2.46, 1.28, 3.69],
     },
     wardrobe: {
       presetId: null,
-      position: [0.92, 1.38, 2.52],
-      target: [2.46, 1.24, 3.68],
+      position: [0.86, 1.42, 2.56],
+      target: [2.46, 1.28, 3.69],
+    },
+    wayoWardrobe: {
+      presetId: null,
+      position: [0.86, 1.42, 2.56],
+      target: [2.46, 1.28, 3.69],
+    },
+    // 衣柜顶部堆叠特写（对应 V2 §9 #7）
+    wardrobeTop: {
+      presetId: null,
+      position: [1.24, 1.86, 2.82],
+      target: [2.48, 1.98, 3.74],
     },
     nightstand: {
       presetId: null,
@@ -127,18 +183,18 @@ export const CAMERAS = {
     },
     bay: {
       presetId: 'bay',
-      position: [1.36, 1.30, -0.22],
-      target: [1.40, 1.00, 3.05],
+      position: [1.38, 1.32, 0.16],
+      target: [1.38, 1.04, 3.05],
     },
     bayWindow: {
       presetId: 'bay',
       position: [1.38, 1.26, 1.85],
-      target: [1.38, 1.32, -0.46],
+      target: [1.38, 1.36, -0.22],
     },
     bayCushion: {
       presetId: 'bay',
       position: [1.38, 1.26, 1.85],
-      target: [1.38, 1.32, -0.46],
+      target: [1.38, 1.36, -0.22],
     },
     plant_large: {
       presetId: 'desk',

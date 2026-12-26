@@ -148,9 +148,10 @@ function buildJapaneseDoor(parent, ctx, room) {
   const wt = room.wallThickness;
   const xIn = room.width; // 2.77
   const xOut = room.width + wt; // 3.01
-  const jt = d.jambThickness;
-  const cw = d.casingWidth;
+  const jt = d.jambThickness; // 0.022
+  const cw = d.casingWidth; // 0.055
   const cd = 0.016;
+  const leafT = d.leafThickness; // 0.04
 
   const doorGroup = new THREE.Group();
   doorGroup.name = 'east-door-assembly';
@@ -160,26 +161,37 @@ function buildJapaneseDoor(parent, ctx, room) {
   addSpanBox(doorGroup, ctx, xIn - 0.002, xOut + 0.002, 0, d.height, d.z1 - jt, d.z1, 'trim_teak', { grain: 'y', radius: 0.003, name: 'door-jamb-south' });
   addSpanBox(doorGroup, ctx, xIn - 0.002, xOut + 0.002, d.height - jt, d.height, d.z0 + jt, d.z1 - jt, 'trim_teak', { grain: 'z', radius: 0.003, name: 'door-jamb-top' });
 
+  // Recessed door stop (戸当たり) behind closed leaf plane (x = xIn + leafT + 0.002) to seal hallway light at 0°
+  const stopX0 = xIn + leafT + 0.002;
+  const stopX1 = stopX0 + 0.014;
+  const stopW = 0.014;
+  addSolidBox(doorGroup, ctx, stopX0, stopX1, 0, d.height - jt, d.z0 + jt, d.z0 + jt + stopW, 'trim_teak', { grain: 'y', name: 'door-stop-north' });
+  addSolidBox(doorGroup, ctx, stopX0, stopX1, 0, d.height - jt, d.z1 - jt - stopW, d.z1 - jt, 'trim_teak', { grain: 'y', name: 'door-stop-south' });
+  addSolidBox(doorGroup, ctx, stopX0, stopX1, d.height - jt - stopW, d.height - jt, d.z0 + jt + stopW, d.z1 - jt - stopW, 'trim_teak', { grain: 'z', name: 'door-stop-top' });
+  // Low teak threshold bar under closed door to block bottom light sliver at 0°
+  addSolidBox(doorGroup, ctx, xIn, stopX1, 0, 0.006, d.z0 + jt, d.z1 - jt, 'trim_teak', { grain: 'z', name: 'door-threshold' });
+
   // Inner architrave casing (room side x = 2.77) — zero corner overlap
-  addSpanBox(doorGroup, ctx, xIn - cd, xIn, 0, d.height, d.z0 - cw, d.z0, 'trim_teak', { grain: 'y', radius: 0.004, name: 'door-casing-in-n' });
-  addSpanBox(doorGroup, ctx, xIn - cd, xIn, 0, d.height, d.z1, d.z1 + cw, 'trim_teak', { grain: 'y', radius: 0.004, name: 'door-casing-in-s' });
-  addSpanBox(doorGroup, ctx, xIn - cd, xIn, d.height, d.height + cw, d.z0 - cw, d.z1 + cw, 'trim_teak', { grain: 'z', radius: 0.004, name: 'door-casing-in-t' });
+  addSpanBox(doorGroup, ctx, xIn - cd, xIn, 0, d.height, d.z0 - cw, d.z0, 'trim_teak', { grain: 'y', radius: 0.003, name: 'door-casing-in-n' });
+  addSpanBox(doorGroup, ctx, xIn - cd, xIn, 0, d.height, d.z1, d.z1 + cw, 'trim_teak', { grain: 'y', radius: 0.003, name: 'door-casing-in-s' });
+  addSpanBox(doorGroup, ctx, xIn - cd, xIn, d.height, d.height + cw, d.z0 - cw, d.z1 + cw, 'trim_teak', { grain: 'z', radius: 0.003, name: 'door-casing-in-t' });
 
   // Outer architrave casing (hallway side x = 3.01)
-  addSpanBox(doorGroup, ctx, xOut, xOut + cd, 0, d.height, d.z0 - cw, d.z0, 'trim_teak', { grain: 'y', radius: 0.004 });
-  addSpanBox(doorGroup, ctx, xOut, xOut + cd, 0, d.height, d.z1, d.z1 + cw, 'trim_teak', { grain: 'y', radius: 0.004 });
-  addSpanBox(doorGroup, ctx, xOut, xOut + cd, d.height, d.height + cw, d.z0 - cw, d.z1 + cw, 'trim_teak', { grain: 'z', radius: 0.004 });
+  addSpanBox(doorGroup, ctx, xOut, xOut + cd, 0, d.height, d.z0 - cw, d.z0, 'trim_teak', { grain: 'y', radius: 0.003 });
+  addSpanBox(doorGroup, ctx, xOut, xOut + cd, 0, d.height, d.z1, d.z1 + cw, 'trim_teak', { grain: 'y', radius: 0.003 });
+  addSpanBox(doorGroup, ctx, xOut, xOut + cd, d.height, d.height + cw, d.z0 - cw, d.z1 + cw, 'trim_teak', { grain: 'z', radius: 0.003 });
 
-  // Door leaf pivot at hinge (south side z = 2.95, opening inward into room by +35 deg)
-  const leafW = d.width - jt * 2 - 0.006; // ~0.77
-  const leafH = d.height - jt - 0.008; // ~2.07
-  const leafT = d.leafThickness; // 0.04
+  // Door leaf pivot at inner-south hinge corner (x = 2.77, z = 2.928)
+  // Local leaf spans x: [0..leafT], z: [-leafW..0], so rotating +angle around +Y swings
+  // cleanly inward (-X) with zero jamb/casing clipping across 0°..85°, and seals tight against stop at 0°.
+  const leafW = d.width - jt * 2; // 0.776 (exact clear opening between north & south jambs)
+  const leafH = d.height - jt - 0.004; // 2.074 (sits right over 6mm threshold, tucks behind top stop)
 
+  const pivotX = xIn;
+  const pivotZ = d.z1 - jt;
   const pivot = new THREE.Group();
   pivot.name = 'door-leaf-pivot';
-  pivot.position.set(xIn + leafT * 0.5 + 0.005, 0.006, d.z1 - jt - 0.003);
-  // Local door extends along -Z from 0 to -leafW. Rotating +angle around +Y swings -Z toward -X (inward into room).
-  pivot.rotation.y = THREE.MathUtils.degToRad(d.openAngleDeg);
+  pivot.position.set(pivotX, 0.004, pivotZ);
 
   // Japanese wooden door frame (teak brown stiles & rails) + golden teak recessed panels
   const stileW = 0.082;
@@ -187,10 +199,12 @@ function buildJapaneseDoor(parent, ctx, room) {
   const topRailH = 0.085;
   const midRailH = 0.055;
   const panelT = 0.02;
+  const panelX0 = (leafT - panelT) * 0.5;
+  const panelX1 = panelX0 + panelT;
 
   // Hinge stile (z: -stileW .. 0) & Latch stile (z: -leafW .. -leafW+stileW)
-  addSpanBox(pivot, ctx, -leafT * 0.5, leafT * 0.5, 0, leafH, -stileW, 0, 'wood_teak_brown', { grain: 'y', radius: 0.004, name: 'door-stile-hinge' });
-  addSpanBox(pivot, ctx, -leafT * 0.5, leafT * 0.5, 0, leafH, -leafW, -leafW + stileW, 'wood_teak_brown', { grain: 'y', radius: 0.004, name: 'door-stile-latch' });
+  addSpanBox(pivot, ctx, 0, leafT, 0, leafH, -stileW, 0, 'wood_teak_brown', { grain: 'y', radius: 0.003, name: 'door-stile-hinge' });
+  addSpanBox(pivot, ctx, 0, leafT, 0, leafH, -leafW, -leafW + stileW, 'wood_teak_brown', { grain: 'y', radius: 0.003, name: 'door-stile-latch' });
 
   const innerZ0 = -leafW + stileW;
   const innerZ1 = -stileW;
@@ -198,45 +212,102 @@ function buildJapaneseDoor(parent, ctx, room) {
   // Bottom, Top, and 2 horizontal divider rails (classic 3-section Japanese panel rhythm)
   const rail1Y = 0.72;
   const rail2Y = 1.48;
-  addSpanBox(pivot, ctx, -leafT * 0.5, leafT * 0.5, 0, botRailH, innerZ0, innerZ1, 'wood_teak_brown', { grain: 'z', radius: 0.004 });
-  addSpanBox(pivot, ctx, -leafT * 0.5, leafT * 0.5, leafH - topRailH, leafH, innerZ0, innerZ1, 'wood_teak_brown', { grain: 'z', radius: 0.004 });
-  addSpanBox(pivot, ctx, -leafT * 0.5, leafT * 0.5, rail1Y, rail1Y + midRailH, innerZ0, innerZ1, 'wood_teak_brown', { grain: 'z', radius: 0.003 });
-  addSpanBox(pivot, ctx, -leafT * 0.5, leafT * 0.5, rail2Y, rail2Y + midRailH, innerZ0, innerZ1, 'wood_teak_brown', { grain: 'z', radius: 0.003 });
+  addSpanBox(pivot, ctx, 0, leafT, 0, botRailH, innerZ0, innerZ1, 'wood_teak_brown', { grain: 'z', radius: 0.003 });
+  addSpanBox(pivot, ctx, 0, leafT, leafH - topRailH, leafH, innerZ0, innerZ1, 'wood_teak_brown', { grain: 'z', radius: 0.003 });
+  addSpanBox(pivot, ctx, 0, leafT, rail1Y, rail1Y + midRailH, innerZ0, innerZ1, 'wood_teak_brown', { grain: 'z', radius: 0.003 });
+  addSpanBox(pivot, ctx, 0, leafT, rail2Y, rail2Y + midRailH, innerZ0, innerZ1, 'wood_teak_brown', { grain: 'z', radius: 0.003 });
 
   // Recessed golden teak wood panels
-  addSpanBox(pivot, ctx, -panelT * 0.5, panelT * 0.5, botRailH - 0.004, rail1Y + 0.004, innerZ0 - 0.004, innerZ1 + 0.004, 'wood_golden_teak', { grain: 'y', radius: 0.003, name: 'door-panel-low' });
-  addSpanBox(pivot, ctx, -panelT * 0.5, panelT * 0.5, rail1Y + midRailH - 0.004, rail2Y + 0.004, innerZ0 - 0.004, innerZ1 + 0.004, 'wood_golden_teak', { grain: 'y', radius: 0.003, name: 'door-panel-mid' });
-  addSpanBox(pivot, ctx, -panelT * 0.5, panelT * 0.5, rail2Y + midRailH - 0.004, leafH - topRailH + 0.004, innerZ0 - 0.004, innerZ1 + 0.004, 'wood_golden_teak', { grain: 'y', radius: 0.003, name: 'door-panel-top' });
+  addSpanBox(pivot, ctx, panelX0, panelX1, botRailH - 0.004, rail1Y + 0.004, innerZ0 - 0.004, innerZ1 + 0.004, 'wood_golden_teak', { grain: 'y', radius: 0.003, name: 'door-panel-low' });
+  addSpanBox(pivot, ctx, panelX0, panelX1, rail1Y + midRailH - 0.004, rail2Y + 0.004, innerZ0 - 0.004, innerZ1 + 0.004, 'wood_golden_teak', { grain: 'y', radius: 0.003, name: 'door-panel-mid' });
+  addSpanBox(pivot, ctx, panelX0, panelX1, rail2Y + midRailH - 0.004, leafH - topRailH + 0.004, innerZ0 - 0.004, innerZ1 + 0.004, 'wood_golden_teak', { grain: 'y', radius: 0.003, name: 'door-panel-top' });
 
   // Subtle vertical center muntin in upper panel for refined Japanese lattice feel
   const midZ = (innerZ0 + innerZ1) * 0.5;
-  addSpanBox(pivot, ctx, -0.015, 0.015, rail2Y + midRailH, leafH - topRailH, midZ - 0.01, midZ + 0.01, 'wood_teak_brown', { grain: 'y', radius: 0.002 });
+  addSpanBox(pivot, ctx, leafT * 0.5 - 0.015, leafT * 0.5 + 0.015, rail2Y + midRailH, leafH - topRailH, midZ - 0.01, midZ + 0.01, 'wood_teak_brown', { grain: 'y', radius: 0.002 });
 
   // Matte black lever handles on both sides at y = 1.00
   const handleZ = -leafW + 0.055;
   const handleY = 1.00;
   for (const side of [-1, 1]) {
-    const faceX = side * (leafT * 0.5);
+    const faceX = side < 0 ? 0 : leafT;
     // Escutcheon backplate
-    addSpanBox(pivot, ctx, faceX - 0.004, faceX + side * 0.008, handleY - 0.055, handleY + 0.045, handleZ - 0.018, handleZ + 0.018, 'metal_black', { radius: 0.003 });
+    addSpanBox(pivot, ctx, faceX - 0.002, faceX + side * 0.008, handleY - 0.055, handleY + 0.045, handleZ - 0.018, handleZ + 0.018, 'metal_black', { radius: 0.003 });
     // Lever stem
     addSpanBox(pivot, ctx, faceX, faceX + side * 0.048, handleY - 0.009, handleY + 0.009, handleZ - 0.009, handleZ + 0.009, 'metal_black', { radius: 0.003 });
     // Lever grip extending toward hinge (+Z)
     addSpanBox(pivot, ctx, faceX + side * 0.036, faceX + side * 0.052, handleY - 0.009, handleY + 0.009, handleZ - 0.008, handleZ + 0.105, 'metal_black', { radius: 0.004 });
   }
 
-  // Small brass/black barrel hinges
+  // Barrel hinges right on the hinge pin axis (x = -0.004, z = -0.004)
   for (const hy of [0.34, 1.72]) {
-    const hingeGeo = new THREE.CylinderGeometry(0.007, 0.007, 0.075, 10);
+    const hingeGeo = new THREE.CylinderGeometry(0.006, 0.006, 0.075, 10);
     const hingeMesh = new THREE.Mesh(hingeGeo, ctx.mat('metal_black'));
-    hingeMesh.position.set(-leafT * 0.5 - 0.004, hy, -0.004);
+    hingeMesh.position.set(-0.004, hy, -0.004);
     hingeMesh.castShadow = true;
     pivot.add(hingeMesh);
   }
 
   doorGroup.add(pivot);
   parent.add(doorGroup);
-  return { doorGroup, pivot };
+
+  // 3-segment dynamic AABB colliders approximating the rotating door leaf in 2D
+  const leafColliders = [0, 1, 2].map((idx) =>
+    ctx.addCollider({ minX: pivotX, maxX: pivotX + leafT, minZ: pivotZ - leafW, maxZ: pivotZ, name: `door_leaf_${idx}` })
+  );
+
+  function updateDoorColliders(rad) {
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    const segLen = leafW / 3;
+    const padX0 = -0.012;
+    const padX1 = leafT + 0.012;
+
+    for (let i = 0; i < 3; i++) {
+      const lz0 = -leafW + i * segLen;
+      const lz1 = lz0 + segLen;
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minZ = Infinity;
+      let maxZ = -Infinity;
+
+      for (const lx of [padX0, padX1]) {
+        for (const lz of [lz0, lz1]) {
+          const wx = pivotX + lx * cos + lz * sin;
+          const wz = pivotZ - lx * sin + lz * cos;
+          if (wx < minX) minX = wx;
+          if (wx > maxX) maxX = wx;
+          if (wz < minZ) minZ = wz;
+          if (wz > maxZ) maxZ = wz;
+        }
+      }
+
+      const box = leafColliders[i];
+      box.minX = minX;
+      box.maxX = maxX;
+      box.minZ = minZ;
+      box.maxZ = maxZ;
+    }
+  }
+
+  function setDoorAngle(deg) {
+    const minDeg = d.minOpenAngleDeg ?? 0;
+    const maxDeg = d.maxOpenAngleDeg ?? 85;
+    const clamped = Math.max(minDeg, Math.min(maxDeg, Number.isFinite(deg) ? deg : d.openAngleDeg));
+    const rad = THREE.MathUtils.degToRad(clamped);
+    pivot.rotation.y = rad;
+    pivot.updateMatrixWorld(true);
+    updateDoorColliders(rad);
+    return clamped;
+  }
+
+  const initAngle = typeof ctx.state?.doorAngle === 'number' ? ctx.state.doorAngle : d.openAngleDeg;
+  setDoorAngle(initAngle);
+  ctx.on('doorAngle', (angle) => {
+    setDoorAngle(angle);
+  });
+
+  return { doorGroup, pivot, setDoorAngle };
 }
 
 function buildLivingRoomPlaceholder(parent, ctx, room) {
@@ -436,12 +507,12 @@ export function buildShell(ctx) {
     { grain: 'x', radius: 0.006, name: 'bay-sill-slab' }
   );
 
-  // Bay window inner opening casing trim (at z = 0, zero corner overlap)
+  // Bay window inner opening casing trim (at z = 0, tight 2mm bevel meets flush blinds valance cleanly)
   const bwTrimW = 0.042;
   const bwTrimD = 0.015;
-  addSpanBox(northWall, ctx, bw.x0 - bwTrimW, bw.x0, bw.sillY, bw.topY, 0, bwTrimD, 'trim_teak', { grain: 'y', radius: 0.003 });
-  addSpanBox(northWall, ctx, bw.x1, bw.x1 + bwTrimW, bw.sillY, bw.topY, 0, bwTrimD, 'trim_teak', { grain: 'y', radius: 0.003 });
-  addSpanBox(northWall, ctx, bw.x0 - bwTrimW, bw.x1 + bwTrimW, bw.topY, bw.topY + bwTrimW, 0, bwTrimD, 'trim_teak', { grain: 'x', radius: 0.003 });
+  addSpanBox(northWall, ctx, bw.x0 - bwTrimW, bw.x0, bw.sillY, bw.topY, -0.001, bwTrimD, 'trim_teak', { grain: 'y', radius: 0.002 });
+  addSpanBox(northWall, ctx, bw.x1, bw.x1 + bwTrimW, bw.sillY, bw.topY, -0.001, bwTrimD, 'trim_teak', { grain: 'y', radius: 0.002 });
+  addSpanBox(northWall, ctx, bw.x0 - bwTrimW, bw.x1 + bwTrimW, bw.topY, bw.topY + bwTrimW, -0.001, bwTrimD, 'trim_teak', { grain: 'x', radius: 0.002 });
 
   // Three-panel window frames + glass panes + windowGlass anchor
   buildBayWindowFrames(northWall, ctx, bw);
@@ -493,8 +564,9 @@ export function buildShell(ctx) {
   addSolidBox(eastWall, ctx, W, W + wt, -0.03, H + 0.03, door.z1, D + 0.03, 'wall_paint', { grain: 'z', name: 'east-wall-s' });
   addSolidBox(eastWall, ctx, W, W + wt, door.height, H + 0.03, door.z0, door.z1, 'wall_paint', { grain: 'z', name: 'east-wall-lintel' });
 
-  // Door jamb, casings, Japanese hinged wooden door (35° open)
-  buildJapaneseDoor(eastWall, ctx, room);
+  // Door jamb, casings, Japanese hinged wooden door (0°..85° rotatable, default 35°)
+  const doorApi = buildJapaneseDoor(eastWall, ctx, room);
+  shellGroup.userData.setDoorAngle = doorApi.setDoorAngle;
 
   // East wall trim (split around door opening + casings, zero corner overlap)
   const dCaseN = door.z0 - door.casingWidth;

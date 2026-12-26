@@ -1,5 +1,5 @@
 /**
- * Softgoods configuration — coordinates strictly follow 设计方案.md Section 1.2.
+ * Softgoods configuration — V2 coordinates strictly follow 设计方案.md & 设计方案-v2.md.
  * Units: meters. Origin = NW corner floor (x: East 0..2.77, z: South 0..4.35, y: Up 0..2.75).
  */
 export const SOFT = {
@@ -39,29 +39,39 @@ export const SOFT = {
       { x: 2.43, z: 0.46, w: 0.42, d: 0.60, h: 0.155, rotY: 0.06, tiltZ: 0.20 },
       { x: 2.42, z: 1.12, w: 0.42, d: 0.60, h: 0.155, rotY: -0.05, tiltZ: 0.18 },
     ],
+    // V2 §5.1: north-most point strictly z >= +0.03 so cushions never clip flush blinds at z=-0.0155
     accentPillows: [
-      { x: 1.28, z: 0.20, w: 0.43, d: 0.41, h: 0.175, mat: 'fabric_navy', rotY: 0.22, tiltX: -0.44 },
-      { x: 1.56, z: 0.34, w: 0.38, d: 0.35, h: 0.160, mat: 'fabric_honey', rotY: -0.34, tiltX: -0.54 },
+      { x: 1.28, z: 0.23, w: 0.43, d: 0.41, h: 0.175, mat: 'fabric_navy', rotY: 0.22, tiltX: -0.42 },
+      { x: 1.56, z: 0.36, w: 0.38, d: 0.35, h: 0.160, mat: 'fabric_honey', rotY: -0.34, tiltX: -0.52 },
     ],
   },
 
+  // V2 §5.1 & §5.2: Flush wall mount (default z=-0.028) or inset bay mount (z=-0.66),
+  // full drop range y 2.10 (retracted) -> 0.509 (full drop sitting on sill y=0.50).
   blinds: {
     id: 'blinds',
     label: '木百叶帘',
-    // Bay window opening x 0.67->2.08 (1.41m), alcove z 0->-0.80, glass at z=-0.78
     minX: 0.68,
     maxX: 2.07,
     centerX: 1.375,
     width: 1.39,
-    z: -0.66,
-    topY: 2.33,
-    bottomY: 0.95,
+    valanceWidth: 1.406, // x 0.672->2.078
+    flushZ: -0.028,
+    insetZ: -0.66,
+    z: -0.028, // canonical default z (flush) for 2D plan reference
+    defaultMount: 'flush',
+    topY: 2.35, // headrail top flush against bay alcove top y=2.35
+    retractedBottomY: 2.10, // drop = 0
+    fullDropBottomY: 0.509, // drop = 1 (bottom face touches y=0.500 sill)
+    defaultDrop: 1.0,
     slatWidth: 0.025,
-    slatThickness: 0.0038,
+    slatThickness: 0.0028,
     slatPitch: 0.026,
+    stackStep: 0.00285,
     defaultTilt: 35,
   },
 
+  // V2 §5.1: bay window cushion & all sill items pulled back to z <= -0.07
   bayWindow: {
     id: 'bayWindow',
     label: '飘窗',
@@ -73,16 +83,16 @@ export const SOFT = {
     maxZ: 0.0,
     sillY: 0.50,
     cushion: {
-      // Leaves west wood sill x 0.69->0.96 open for pothos & ceramic vase
+      // Leaves west wood sill x 0.69->0.96 open for pothos & ceramic vase; maxZ=-0.07 clears flush blinds
       minX: 0.98,
       maxX: 2.03,
       minZ: -0.58,
-      maxZ: -0.04,
+      maxZ: -0.07,
       thickness: 0.062,
     },
-    vase: { x: 0.85, z: -0.15, y: 0.50 },
-    books: { x: 1.80, z: -0.26, y: 0.562 },
-    accentCushion: { x: 1.92, z: -0.42, y: 0.562 },
+    vase: { x: 0.85, z: -0.18, y: 0.50 },
+    books: { x: 1.80, z: -0.29, y: 0.562 },
+    accentCushion: { x: 1.92, z: -0.43, y: 0.562 },
   },
 
   rug: {
@@ -125,6 +135,21 @@ export const SOFT = {
     anchorY: 0.66,
   },
 
+  // V2 §6.2: Vintage chest table lamp (brass stem + pleated oatmeal fabric shade)
+  chestLamp: {
+    id: 'chestLamp',
+    label: '斗柜台灯',
+    x: 0.20,
+    z: 1.66,
+    baseY: 0.88,
+    totalHeight: 0.42,
+    shadeBottomY: 1.06,
+    shadeTopY: 1.30,
+    shadeBottomRadius: 0.13,
+    shadeTopRadius: 0.095,
+    anchorY: 1.20,
+  },
+
   corkBoard: {
     id: 'corkBoard',
     label: '软木照片墙',
@@ -144,7 +169,7 @@ export const SOFT = {
       id: 'plant_large',
       label: '绿植',
       colorKey: 'plant_leaf',
-      // Between desk (x 0..1.85) and wardrobe (x 2.17..2.77)
+      // Between desk (x 0..1.85) and wardrobe (x 2.17..2.75)
       x: 2.01,
       z: 4.04,
       y: 0.0,
@@ -159,7 +184,7 @@ export const SOFT = {
     desk: {
       id: 'plant_desk',
       label: '桌面盆栽',
-      // Desk is x 0..1.85, z 3.73..4.35, y=0.74; back-west corner clear of book stack (z 3.89..4.07)
+      // Desk is x 0..1.85, z 3.73..4.35, y=0.74; back-west corner clear of book stack
       x: 0.14,
       z: 4.23,
       y: 0.74,
@@ -169,12 +194,123 @@ export const SOFT = {
     bayPothos: {
       id: 'plant_pothos',
       label: '飘窗绿萝',
-      // Exposed teak sill on west side of bay window
+      // Exposed teak sill on west side of bay window, all vines strictly z <= -0.08
       x: 0.81,
-      z: -0.37,
+      z: -0.39,
       y: 0.50,
       potRadius: 0.066,
       potHeight: 0.105,
+    },
+  },
+
+  // V2 §3.3-C: East wall wardrobe top zakka stacking (y >= 1.80, x <= 2.70 clear of nageshi)
+  wardrobeTop: {
+    baseY: 1.80,
+    trailingPlant: {
+      x: 2.50,
+      z: 3.19,
+      potRadius: 0.075,
+      potHeight: 0.13,
+      minLeafY: 1.42, // strictly clear of north fusuma hikite (z=3.13, y=1.10)
+    },
+    rattanBox: {
+      minX: 2.36,
+      maxX: 2.66,
+      minY: 1.80,
+      maxY: 2.00,
+      minZ: 3.38,
+      maxZ: 3.66,
+      rotY: (-3 * Math.PI) / 180,
+    },
+    kraftBox: {
+      minX: 2.40,
+      maxX: 2.62,
+      minY: 2.00,
+      maxY: 2.10,
+      minZ: 3.42,
+      maxZ: 3.64,
+      rotY: (-6 * Math.PI) / 180,
+    },
+    suitcase: {
+      minX: 2.31,
+      maxX: 2.69,
+      minY: 1.80,
+      maxY: 1.98,
+      minZ: 3.74,
+      maxZ: 4.30,
+      rotY: 0,
+    },
+    teaChest: {
+      minX: 2.36,
+      maxX: 2.66,
+      minY: 1.98,
+      maxY: 2.22,
+      minZ: 3.86,
+      maxZ: 4.24,
+      rotY: (4 * Math.PI) / 180,
+    },
+    furoshiki: {
+      minX: 2.44,
+      maxX: 2.60,
+      minY: 2.22,
+      maxY: 2.30,
+      minZ: 4.02,
+      maxZ: 4.18,
+      rotY: (10 * Math.PI) / 180,
+    },
+  },
+
+  // V2 §3.3-A & §6.2: West wall softgoods & accents
+  westSoft: {
+    chestCup: { x: 0.22, y: 0.94, z: 1.99 }, // sits atop 2 flat books (h=0.06 on y=0.88)
+    chestFrame: { x: 0.045, y: 0.88, z: 2.10, width: 0.12, height: 0.16 },
+    wallArtA: {
+      wallX: 0.0,
+      depth: 0.022,
+      minY: 1.18,
+      maxY: 1.58,
+      minZ: 1.83,
+      maxZ: 2.13,
+    },
+    wallArtB: {
+      wallX: 0.0,
+      depth: 0.018,
+      minY: 1.50,
+      maxY: 1.74,
+      minZ: 1.61,
+      maxZ: 1.79,
+    },
+    indigoTapestry: {
+      wallX: 0.0,
+      minY: 1.24,
+      maxY: 1.86,
+      minZ: 3.19,
+      maxZ: 3.53,
+      dowelMinZ: 3.16,
+      dowelMaxZ: 3.56,
+      hookZ: 3.36,
+      hookY: 1.95,
+    },
+    shelfDriedFlowers: {
+      x: 0.13,
+      y: 1.70,
+      z: 2.78,
+      bottleHeight: 0.20,
+      peakY: 2.08, // sole intentional line-cross above west nageshi
+    },
+    shelfSucculent: {
+      // S2 shelf top y=0.88; tucked cleanly near north-front section clear of camera & acrylic box
+      x: 0.19,
+      y: 0.88,
+      z: 2.34,
+      potRadius: 0.042,
+      potHeight: 0.056,
+    },
+    crateCloth: {
+      // Inside open side of C1 cedar crate (z 3.06->3.66, y 0->0.30, x 0.02->0.38)
+      x: 0.25,
+      y: 0.018,
+      z: 3.50,
     },
   },
 
@@ -240,7 +376,7 @@ export const SOFT = {
       minX: 0.98,
       maxX: 2.03,
       minZ: -0.58,
-      maxZ: -0.04,
+      maxZ: -0.07,
       colorKey: 'fabric_linen_oat',
       cameraId: 'bayWindow',
     },

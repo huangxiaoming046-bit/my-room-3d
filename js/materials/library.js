@@ -28,8 +28,11 @@ export const MATERIAL_KEYS = Object.freeze([
   'wood_golden_teak',
   'wood_teak_brown',
   'wood_honey',
+  'wood_oak_natural',
+  'wood_aged_cedar',
   'lacquer_offwhite',
   'washi_paper',
+  'paper_kraft',
   'glass_fluted',
   'glass_clear',
   'fabric_linen_oat',
@@ -38,14 +41,18 @@ export const MATERIAL_KEYS = Object.freeze([
   'fabric_stripe_cream',
   'fabric_navy',
   'fabric_honey',
+  'fabric_indigo',
   'leather_tan',
+  'leather_cognac',
   'rattan_weave',
   'cork',
   'metal_chrome',
   'metal_black',
+  'metal_brass',
   'pegboard_offwhite',
   'plastic_white',
   'ceramic_white',
+  'ceramic_amber',
   'rug_vintage',
   'screen_black',
   'plant_leaf',
@@ -201,17 +208,25 @@ export function createMaterialLibrary(arg0, arg1, arg2, arg3, arg4) {
   );
 
   // -------------------------------------------------------------------------
-  // Furniture & Casework Woods (wood_golden_teak responds to 'cabinet' override)
+  // Furniture & Casework Woods (V2 5-tier wood hierarchy; wood_golden_teak = aged fine finish)
   // -------------------------------------------------------------------------
+  const cabinetWoodOpts = {
+    seed: 101,
+    contrast: 0.58,      // V2 §4.3: 纹理对比 ×0.6
+    poreContrast: 0.95,
+    desaturate: 0.085,   // V2 §4.3: 整体去橙降饱和 ~8%
+    repeat: [1 / 0.42, 1 / 0.23], // V2 §4.3: 纹理间距变细，旧漆面质感
+  };
+
   const cabinetMat = makePhysical(
-    texFactory.getTeakWood(rc.cabinetGoldenTeak, { seed: 101, contrast: 1.0, poreContrast: 0.95 }),
+    texFactory.getTeakWood(rc.cabinetGoldenTeak, cabinetWoodOpts),
     {
       name: 'wood_golden_teak',
-      normalScale: nScale(0.50),
-      specularIntensity: 0.68,
-      clearcoat: 0.09,
-      clearcoatRoughness: 0.50,
-      envMapIntensity: 0.85,
+      normalScale: nScale(0.34),
+      specularIntensity: 0.62,
+      clearcoat: 0.11,
+      clearcoatRoughness: 0.48,
+      envMapIntensity: 0.82,
     }
   );
   materials.set('wood_golden_teak', cabinetMat);
@@ -589,19 +604,138 @@ export function createMaterialLibrary(arg0, arg1, arg2, arg3, arg4) {
     })
   );
 
-  // Vertex-color & InstancedMesh instanceColor clothbound book jacket
+  // Vertex-color & InstancedMesh instanceColor vintage clothbound book jacket (§4.3 旧调书脊)
   materials.set(
     'book_cover',
-    makePhysical(texFactory.getLinenFabric('#FAF8F3', { contrast: 0.55 }), {
+    makePhysical(texFactory.getLinenFabric('#EEE6D6', { contrast: 0.6 }), {
       name: 'book_cover',
       vertexColors: true,
-      normalScale: nScale(0.38),
-      specularIntensity: 0.26,
-      sheen: 0.34,
-      sheenRoughness: 0.78,
-      sheenColor: new THREE.Color('#EFECE4'),
-      envMapIntensity: 0.72,
+      normalScale: nScale(0.42),
+      ior: 1.20,
+      specularIntensity: 0.14,
+      sheen: 0.30,
+      sheenRoughness: 0.80,
+      sheenColor: new THREE.Color('#E6DEC9'),
+      envMapIntensity: 0.65,
     })
+  );
+
+  // -------------------------------------------------------------------------
+  // V2 §4.2 Seven New Vintage Zakka Materials (keys 33..39)
+  // -------------------------------------------------------------------------
+  // 1. metal_brass: 复古温润黄铜 (#B08D57 + 20% 氧化暗斑 #6E5631, rough 0.32..0.55, metalness 1.0)
+  materials.set(
+    'metal_brass',
+    makePhysical(
+      texFactory.getVintageBrass(rc.metalBrass || '#B08D57', rc.metalBrassPatina || '#6E5631'),
+      {
+        name: 'metal_brass',
+        metalness: 1.0,
+        roughness: 1.0, // roughnessMap encodes [0.32..0.55] directly
+        normalScale: nScale(0.18),
+        envMapIntensity: 0.94,
+      }
+    )
+  );
+
+  // 2. wood_oak_natural: 中古栎木 T3 (#B07E4F, rough ~0.62, clearcoat 0.05 擦油感)
+  materials.set(
+    'wood_oak_natural',
+    makePhysical(texFactory.getNaturalOak(rc.woodOakNatural || '#B07E4F'), {
+      name: 'wood_oak_natural',
+      normalScale: nScale(0.44),
+      specularIntensity: 0.56,
+      clearcoat: 0.05,
+      clearcoatRoughness: 0.58,
+      envMapIntensity: 0.78,
+    })
+  );
+
+  // 3. wood_aged_cedar: 旧杉木 T4 (#B39472, 晚材 #8A6A4A, rough ~0.82, 强直纹+微磕碰)
+  materials.set(
+    'wood_aged_cedar',
+    makePhysical(
+      texFactory.getAgedCedar(rc.woodAgedCedar || '#B39472', rc.woodAgedCedarLate || '#8A6A4A'),
+      {
+        name: 'wood_aged_cedar',
+        normalScale: nScale(0.62),
+        specularIntensity: 0.32,
+        clearcoat: 0.0,
+        envMapIntensity: 0.68,
+      }
+    )
+  );
+
+  // 4. leather_cognac: 干邑旧皮 (#8A4E2A, 磨浅 #A86A3E, rough 0.45..0.60, clearcoat 0.15 / ccRough 0.5)
+  materials.set(
+    'leather_cognac',
+    makePhysical(
+      texFactory.getCognacLeather(rc.leatherCognac || '#8A4E2A', rc.leatherCognacWorn || '#A86A3E'),
+      {
+        name: 'leather_cognac',
+        normalScale: nScale(0.46),
+        specularIntensity: 0.58,
+        clearcoat: 0.15,
+        clearcoatRoughness: 0.50,
+        sheen: 0.14,
+        sheenRoughness: 0.78,
+        sheenColor: new THREE.Color('#B5794C'),
+        envMapIntensity: 0.80,
+      }
+    )
+  );
+
+  // 5. paper_kraft: 牛皮纸 (#B08960, rough ~0.92, sheen 0)
+  materials.set(
+    'paper_kraft',
+    makePhysical(texFactory.getKraftPaper(rc.paperKraft || '#B08960'), {
+      name: 'paper_kraft',
+      normalScale: nScale(0.36),
+      ior: 1.22,
+      specularIntensity: 0.22,
+      sheen: 0.0,
+      clearcoat: 0.0,
+      envMapIntensity: 0.62,
+    })
+  );
+
+  // 6. ceramic_amber: 飴釉陶 (#7A4321 -> #A86A34 流淌 + #C9B59A 口沿露胎, rough ~0.18, clearcoat 0.6)
+  materials.set(
+    'ceramic_amber',
+    makePhysical(
+      texFactory.getAmberCeramic(
+        rc.ceramicAmber || '#7A4321',
+        rc.ceramicAmberFlow || '#A86A34',
+        rc.ceramicAmberClay || '#C9B59A'
+      ),
+      {
+        name: 'ceramic_amber',
+        normalScale: nScale(0.34),
+        specularIntensity: 0.88,
+        clearcoat: 0.60,
+        clearcoatRoughness: 0.14,
+        envMapIntensity: 0.96,
+      }
+    )
+  );
+
+  // 7. fabric_indigo: 藍染古布 (#2E3F5C + 刺子绣 #D8D2C4, rough ~0.85, sheen 0.5 / #4A5F82)
+  materials.set(
+    'fabric_indigo',
+    makePhysical(
+      texFactory.getIndigoSashiko(rc.fabricIndigo || '#2E3F5C', rc.sashikoStitch || '#D8D2C4'),
+      {
+        name: 'fabric_indigo',
+        side: THREE.DoubleSide,
+        normalScale: nScale(0.55),
+        ior: 1.18,
+        specularIntensity: 0.08,
+        sheen: 0.50,
+        sheenRoughness: 0.78,
+        sheenColor: new THREE.Color(rc.fabricIndigoSheen || '#4A5F82'),
+        envMapIntensity: 0.38,
+      }
+    )
   );
 
   // Neutral fallback material if an unknown key is ever queried
@@ -711,10 +845,7 @@ export function createMaterialLibrary(arg0, arg1, arg2, arg3, arg4) {
       if (!opt) return false;
       currentOverrides.cabinet = optId;
 
-      applyMaps(
-        cabinetMat,
-        texFactory.getTeakWood(opt.color, { seed: 101, contrast: 1.0, poreContrast: 0.95 })
-      );
+      applyMaps(cabinetMat, texFactory.getTeakWood(opt.color, cabinetWoodOpts));
 
       notifyEnvUpdate();
       return true;

@@ -1,4 +1,4 @@
-// Lighting, atmosphere, environment bounce, and post-processing coordinator.
+// V2 Lighting, atmosphere, environment bounce, and post-processing coordinator.
 // Exports createLighting(ctx) -> { setMood(name, instant), update(dt), render(dt), setSize(w, h), setQuality(q), refreshEnv(), dispose() }
 
 import { lightingConfig } from '../config/lighting.js';
@@ -7,6 +7,8 @@ import { createExteriorSky } from './sky.js';
 import { createEnvCapture } from './env.js';
 import { createLightRig } from './lights.js';
 import { createPostPipeline } from '../render/post.js';
+
+const LAMP_IDS = ['pendant', 'nightLamp', 'deskLamp', 'chestLamp'];
 
 function easeInOutCubic(t) {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -33,7 +35,7 @@ function cloneMoodSnapshot(THREE, preset) {
     pendantIntensity: preset.practical.pendant,
     nightLampIntensity: preset.practical.nightLamp,
     deskLampIntensity: preset.practical.deskLamp,
-    shelfPuckIntensity: preset.practical.shelfPuck,
+    chestLampIntensity: preset.practical.chestLamp,
     tvScreenIntensity: preset.practical.tvScreen,
     hallwayIntensity: preset.practical.hallway,
     hallwayKelvin: preset.practical.hallwayKelvin,
@@ -74,7 +76,7 @@ function copySnapshot(dst, src) {
   dst.pendantIntensity = src.pendantIntensity;
   dst.nightLampIntensity = src.nightLampIntensity;
   dst.deskLampIntensity = src.deskLampIntensity;
-  dst.shelfPuckIntensity = src.shelfPuckIntensity;
+  dst.chestLampIntensity = src.chestLampIntensity;
   dst.tvScreenIntensity = src.tvScreenIntensity;
   dst.hallwayIntensity = src.hallwayIntensity;
   dst.hallwayKelvin = src.hallwayKelvin;
@@ -116,7 +118,7 @@ function blendSnapshots(out, a, b, t) {
   out.pendantIntensity = lerp(a.pendantIntensity, b.pendantIntensity, t);
   out.nightLampIntensity = lerp(a.nightLampIntensity, b.nightLampIntensity, t);
   out.deskLampIntensity = lerp(a.deskLampIntensity, b.deskLampIntensity, t);
-  out.shelfPuckIntensity = lerp(a.shelfPuckIntensity, b.shelfPuckIntensity, t);
+  out.chestLampIntensity = lerp(a.chestLampIntensity, b.chestLampIntensity, t);
   out.tvScreenIntensity = lerp(a.tvScreenIntensity, b.tvScreenIntensity, t);
   out.hallwayIntensity = lerp(a.hallwayIntensity, b.hallwayIntensity, t);
   out.hallwayKelvin = lerpKelvin(a.hallwayKelvin, b.hallwayKelvin, t);
@@ -147,6 +149,31 @@ function getEmissiveLevel(entry, moodName) {
     return entry[moodName];
   }
   return 0;
+}
+
+/**
+ * Determine which switchable lamp (if any) owns a registered emissive entry.
+ */
+function resolveEmissiveLampId(entry) {
+  const n = String(entry?.name || '').toLowerCase();
+  if (!n) return null;
+  if (n.includes('pendant') || n.includes('rattan')) return 'pendant';
+  if (n.includes('nightlamp') || n.includes('night_lamp') || n.includes('mushroom')) return 'nightLamp';
+  if (n.includes('desklamp') || n.includes('desk_lamp') || n.includes('lightbar') || n.includes('monitor_bar')) return 'deskLamp';
+  if (n.includes('chestlamp') || n.includes('chest_lamp') || n.includes('chest_shade') || n.includes('chest_bulb')) return 'chestLamp';
+  return null;
+}
+
+/**
+ * Compute the ON-state emissive intensity for a switchable lamp in a given mood,
+ * falling back gracefully when manually turned ON during a mood whose authored level was 0.
+ */
+function getEmissiveOnValue(entry, moodName) {
+  const authored = getEmissiveLevel(entry, moodName);
+  if (authored > 0.01) return authored;
+  const nightVal = getEmissiveLevel(entry, 'night');
+  const base = nightVal > 0.01 ? nightVal : 1.0;
+  return moodName === 'day' ? base * 0.55 : base * 0.65;
 }
 
 export function createLighting(ctx) {
@@ -193,7 +220,52 @@ export function createLighting(ctx) {
 
   let lightMultiplier = ctx.state?.lightIntensity ?? 1.0;
 
-  // Snapshot emissives at start of each transition for smooth interpolation even when interrupted
+  // Individual lamp toggle animations (0..1 smooth fade over 0.4s, or 1.2s during mood transition)
+  const lampAnim = {};
+  const lampLevels = {};
+  const initDefaults = cfg.moodLampDefaults[currentMood] || cfg.moodLampDefaults.day;
+  if (ctx.state && !ctx.state.lamps) {
+    ctx.state.lamps = { ...initDefaults };
+  }
+  for (const id of LAMP_IDS) {
+    const initialOn = ctx.state?.lamps?.[id] ?? Boolean(initDefaults[id]);
+    const val = initialOn ? 1 : 0;
+    lampLevels[id] = val;
+    lampAnim[id] = {
+      from: val,
+      to: val,
+      elapsed: 1,
+      duration: cfg.lampToggleDuration || 0.4,
+      active: false,
+    };
+  }
+
+  function setLampTargets(targetMap, durationSec, instant = false) {
+    for (const id of LAMP_IDS) {
+      if (targetMap[id] === undefined) continue;
+      const toVal = targetMap[id] ? 1 : 0;
+      if (ctx.state?.lamps) {
+        ctx.state.lamps[id] = Boolean(targetMap[id]);
+      }
+      const anim = lampAnim[id];
+      if (instant || durationSec <= 0.001) {
+        lampLevels[id] = toVal;
+        anim.from = toVal;
+        anim.to = toVal;
+        anim.elapsed = 1;
+        anim.duration = 0.001;
+        anim.active = false;
+      } else {
+        anim.from = lampLevels[id];
+        anim.to = toVal;
+        anim.elapsed = 0;
+        anim.duration = durationSec;
+        anim.active = Math.abs(anim.to - anim.from) > 0.0005;
+      }
+    }
+  }
+
+  // Snapshot non-switchable emissives at start of each mood transition
   const emissiveStartValues = new WeakMap();
 
   function captureEmissiveStarts() {
@@ -206,43 +278,46 @@ export function createLighting(ctx) {
     }
   }
 
-  function applyEmissives(t) {
+  function applyEmissives(moodT) {
     const mult = Math.max(0.3, Math.min(1.8, lightMultiplier));
     for (const item of ctx.emissives || []) {
       if (!item || !item.material) continue;
-      const targetVal = getEmissiveLevel(item, targetMood) * mult;
-      const startVal = emissiveStartValues.has(item)
-        ? emissiveStartValues.get(item)
-        : getEmissiveLevel(item, fromMood) * mult;
-      item.material.emissiveIntensity = lerp(startVal, targetVal, t);
+      const lampId = resolveEmissiveLampId(item);
+      if (lampId) {
+        const fromOn = getEmissiveOnValue(item, fromMood);
+        const toOn = getEmissiveOnValue(item, targetMood);
+        const onLevel = lerp(fromOn, toOn, moodT);
+        item.material.emissiveIntensity = onLevel * (lampLevels[lampId] ?? 0) * mult;
+      } else {
+        const targetVal = getEmissiveLevel(item, targetMood) * mult;
+        const startVal = emissiveStartValues.has(item)
+          ? emissiveStartValues.get(item)
+          : getEmissiveLevel(item, fromMood) * mult;
+        item.material.emissiveIntensity = lerp(startVal, targetVal, moodT);
+      }
     }
+  }
+
+  function currentMoodProgress() {
+    return transitioning ? easeInOutCubic(Math.min(1, transTime / Math.max(0.001, transDuration))) : 1.0;
   }
 
   function applyCurrentSnapshot(emissiveT = 1.0) {
     renderer.toneMappingExposure = currentSnap.exposure;
 
-    // Update environment bounce intensity
     if ('environmentIntensity' in scene) {
       scene.environmentIntensity = currentSnap.envIntensity;
     }
 
-    // Update cutaway background color cleanly
     if (!scene.background || !scene.background.isColor) {
       scene.background = currentSnap.sceneBg.clone();
     } else {
       scene.background.copy(currentSnap.sceneBg);
     }
 
-    // Lights & sun direction
-    const sunDir = rig.applyState(currentSnap, lightMultiplier);
-
-    // Exterior window sky backdrop
+    const sunDir = rig.applyState(currentSnap, lightMultiplier, lampLevels);
     sky.apply(currentSnap.sky, sunDir);
-
-    // Emissive lamp shades / screens
     applyEmissives(emissiveT);
-
-    // Post-processing parameters
     post.setMoodParams(currentSnap.post);
   }
 
@@ -253,6 +328,9 @@ export function createLighting(ctx) {
     }
     if (ctx.state) ctx.state.mood = name;
 
+    // Reset lamps to the mood's default configuration (V2 §5.4)
+    const defaults = cfg.moodLampDefaults[name] || cfg.moodLampDefaults.day;
+
     if (instant) {
       fromMood = name;
       currentMood = name;
@@ -261,13 +339,13 @@ export function createLighting(ctx) {
       transTime = transDuration;
       copySnapshot(fromSnap, moodSnapshots[name]);
       copySnapshot(currentSnap, moodSnapshots[name]);
+      setLampTargets(defaults, 0, true);
       captureEmissiveStarts();
       applyCurrentSnapshot(1.0);
       env.capture();
       return;
     }
 
-    // Smooth 1.2s transition from current visual state (handles mid-transition reversal cleanly)
     copySnapshot(fromSnap, currentSnap);
     captureEmissiveStarts();
     fromMood = currentMood;
@@ -276,14 +354,15 @@ export function createLighting(ctx) {
     transDuration = cfg.transitionDuration || 1.2;
     transitioning = true;
     midCaptured = false;
+    setLampTargets(defaults, transDuration, false);
   }
 
   function setQuality(q) {
     rig.setQuality(q);
     env.setQuality(q);
     post.setQuality(q);
-    applyCurrentSnapshot(transitioning ? easeInOutCubic(Math.min(1, transTime / transDuration)) : 1.0);
-    env.scheduleCapture(0.05);
+    applyCurrentSnapshot(currentMoodProgress());
+    env.scheduleCapture(0.05, false);
   }
 
   function setSize(w, h) {
@@ -292,6 +371,7 @@ export function createLighting(ctx) {
 
   function update(dt) {
     const safeDt = Math.min(Math.max(dt || 0, 0), 0.1);
+    let dirty = false;
 
     if (transitioning) {
       transTime += safeDt;
@@ -299,9 +379,8 @@ export function createLighting(ctx) {
       const easedT = easeInOutCubic(rawT);
 
       blendSnapshots(currentSnap, fromSnap, moodSnapshots[targetMood], easedT);
-      applyCurrentSnapshot(easedT);
+      dirty = true;
 
-      // Optional mid-transition environment bounce update on high quality
       const qCfg = cfg.quality[ctx.quality || 'high'] || cfg.quality.high;
       if (qCfg.envMidTransitionCapture && !midCaptured && rawT >= 0.5) {
         midCaptured = true;
@@ -312,9 +391,26 @@ export function createLighting(ctx) {
         transitioning = false;
         currentMood = targetMood;
         copySnapshot(currentSnap, moodSnapshots[targetMood]);
-        applyCurrentSnapshot(1.0);
         env.capture();
       }
+    }
+
+    // Advance individual 0.4s lamp fades
+    for (const id of LAMP_IDS) {
+      const anim = lampAnim[id];
+      if (!anim.active) continue;
+      anim.elapsed += safeDt;
+      const rawT = Math.min(1, anim.elapsed / Math.max(0.001, anim.duration));
+      lampLevels[id] = lerp(anim.from, anim.to, easeInOutCubic(rawT));
+      dirty = true;
+      if (rawT >= 1) {
+        lampLevels[id] = anim.to;
+        anim.active = false;
+      }
+    }
+
+    if (dirty) {
+      applyCurrentSnapshot(currentMoodProgress());
     }
 
     sky.update(safeDt);
@@ -327,7 +423,17 @@ export function createLighting(ctx) {
   }
 
   function refreshEnv() {
-    env.scheduleCapture(0.03);
+    env.scheduleCapture(0.03, false);
+  }
+
+  const debounceSec = cfg.envDebounceSec ?? 0.30;
+
+  function setLamp(id, on, instant = false) {
+    if (!LAMP_IDS.includes(id)) return;
+    setLampTargets({ [id]: Boolean(on) }, cfg.lampToggleDuration || 0.4, Boolean(instant));
+    applyCurrentSnapshot(currentMoodProgress());
+    const delay = instant ? 0.04 : Math.max(debounceSec, (cfg.lampToggleDuration || 0.4) + 0.05);
+    env.scheduleCapture(delay, true);
   }
 
   // --- Wire ctx events ---
@@ -347,37 +453,77 @@ export function createLighting(ctx) {
       ctx.on('lightIntensity', (val) => {
         if (typeof val === 'number' && !Number.isNaN(val)) {
           lightMultiplier = Math.max(0.3, Math.min(1.8, val));
-          applyCurrentSnapshot(transitioning ? easeInOutCubic(Math.min(1, transTime / transDuration)) : 1.0);
-          env.scheduleCapture(0.18);
+          applyCurrentSnapshot(currentMoodProgress());
+          env.scheduleCapture(debounceSec, true);
+        }
+      })
+    );
+
+    unsubs.push(
+      ctx.on('lampToggle', (payload) => {
+        if (!payload || typeof payload.id !== 'string' || !LAMP_IDS.includes(payload.id)) return;
+        setLamp(payload.id, Boolean(payload.on), Boolean(payload.instant));
+      })
+    );
+
+    unsubs.push(
+      ctx.on('blindMount', (mount) => {
+        const m = typeof mount === 'string' ? mount : mount?.mount;
+        if (m === 'flush' || m === 'inset') {
+          const isInstant = Boolean(mount?.instant);
+          rig.setBlindMount(m, isInstant);
+          const delay = isInstant ? 0.05 : Math.max(debounceSec, (cfg.mountTransitionDuration || 0.6) + 0.05);
+          env.scheduleCapture(delay, true);
+        }
+      })
+    );
+
+    unsubs.push(
+      ctx.on('blindDrop', (payload) => {
+        const drop = typeof payload === 'number' ? payload : payload?.drop;
+        if (typeof drop === 'number' && Number.isFinite(drop)) {
+          rig.setBlindDrop(drop);
+          applyCurrentSnapshot(currentMoodProgress());
+          const delay = payload && typeof payload === 'object' && payload.animate ? 0.85 : debounceSec;
+          env.scheduleCapture(delay, true);
+        }
+      })
+    );
+
+    unsubs.push(
+      ctx.on('doorAngle', (deg) => {
+        const val = typeof deg === 'number' ? deg : deg?.angle;
+        if (typeof val === 'number' && Number.isFinite(val)) {
+          rig.setDoorAngle(val);
+          applyCurrentSnapshot(currentMoodProgress());
+          env.scheduleCapture(debounceSec, true);
         }
       })
     );
 
     unsubs.push(
       ctx.on('envUpdate', () => {
-        // Also rebind anchors in case late-loaded furniture registered new anchors
         rig.bindAnchors();
-        applyCurrentSnapshot(transitioning ? easeInOutCubic(Math.min(1, transTime / transDuration)) : 1.0);
-        env.scheduleCapture(0.04);
+        applyCurrentSnapshot(currentMoodProgress());
+        env.scheduleCapture(0.05, false);
       })
     );
 
     unsubs.push(
       ctx.on('wallScheme', () => {
-        env.scheduleCapture(0.06);
+        env.scheduleCapture(0.08, false);
       })
     );
 
     unsubs.push(
       ctx.on('materialOverride', () => {
-        env.scheduleCapture(0.08);
+        env.scheduleCapture(0.10, false);
       })
     );
 
     unsubs.push(
       ctx.on('blindTilt', () => {
-        // Re-capture soft bounce slightly after blinds angle adjusts
-        env.scheduleCapture(0.15);
+        env.scheduleCapture(debounceSec, true);
       })
     );
   }
@@ -397,13 +543,13 @@ export function createLighting(ctx) {
 
   return {
     setMood,
+    setLamp,
     update,
     render,
     setSize,
     setQuality,
     refreshEnv,
     dispose,
-    // Expose internals for debugging / QA tuning
     _rig: rig,
     _sky: sky,
     _env: env,

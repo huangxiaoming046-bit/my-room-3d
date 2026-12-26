@@ -98,10 +98,11 @@ export function createEnvCapture(ctx, cfg) {
     }
   }
 
-  function scheduleCapture(delaySec = 0.05) {
+  function scheduleCapture(delaySec = 0.05, reset = false) {
     if (disposed) return;
-    if (pendingTimer < 0 || delaySec < pendingTimer) {
-      pendingTimer = Math.max(0, delaySec);
+    const safeDelay = Math.max(0, delaySec);
+    if (reset || pendingTimer < 0 || safeDelay < pendingTimer) {
+      pendingTimer = safeDelay;
     }
   }
 

@@ -1,8 +1,8 @@
-// 木作柜体与书桌区配置（单位：米；原点 = 西北角地面，+x 东，+z 南，+y 上）
-// 所有坐标严格遵守设计方案第 1.2 节硬性约束，同时供 ui/2D 平面图读取。
+// 木作柜体与书桌区配置 V2（单位：米；原点 = 西北角地面，+x 东，+z 南，+y 上）
+// 严格遵守《设计方案-v2.md》§3.3 精确坐标，同时供 ui/2D 平面图与碰撞体读取。
 
 export const caseworkConfig = {
-  // 电视矮柜（西墙北段）
+  // 电视矮柜（西墙北段，保留 V1）
   tvUnit: {
     id: 'tvUnit',
     name: '电视矮柜',
@@ -14,41 +14,77 @@ export const caseworkConfig = {
     height: 0.52,
     matKey: 'wood_golden_teak',
     camera: 'tv',
-    bays: 4, // 3 扇长虹玻璃门 + 南侧 1 开放格
+    bays: 4,
   },
 
-  // 43 寸壁挂电视
+  // 43 寸壁挂电视（保留 V1）
   tv: {
     id: 'tv43',
     name: '43寸电视',
-    width: 0.96,    // 沿 Z 方向
-    height: 0.56,   // 沿 Y 方向
-    depth: 0.03,    // 沿 X 方向
+    width: 0.96,
+    height: 0.56,
+    depth: 0.03,
     centerZ: 0.72,
     bottomY: 0.98,
     mountX: 0.025,
   },
 
-  // 西墙通顶书架 + 下柜
-  bookshelf: {
-    id: 'bookshelf',
-    name: '通顶书架',
-    label: '通顶书架',
-    minX: 0.0,
-    maxX: 0.36,
-    minZ: 1.45,
-    maxZ: 3.70,
-    height: 2.75,
-    lowerHeight: 0.85,
-    dividerThickness: 0.025,
-    shelfThickness: 0.026,
-    bays: 3,
-    shelfYs: [1.25, 1.62, 2.00, 2.38],
-    matKey: 'wood_golden_teak',
-    camera: 'desk',
+  // V2 西墙新件 1：中古斗柜（整理箪笥，深柚木 + 黑铁五金）
+  chest: {
+    id: 'chest',
+    name: '中古斗柜',
+    label: '中古斗柜',
+    dimLabel: '700×380',
+    minX: 0.02,
+    maxX: 0.40,
+    topMaxX: 0.415,
+    minZ: 1.48,
+    maxZ: 2.18,
+    topMinZ: 1.465,
+    topMaxZ: 2.195,
+    height: 0.88,
+    matKey: 'wood_teak_brown',
+    hardwareMatKey: 'metal_black',
+    camera: 'westWall',
   },
 
-  // 南墙实木书桌
+  // V2 西墙新件 2：中古栎木梯形细柱层架（无背板，透出墙面）
+  ladderShelf: {
+    id: 'ladderShelf',
+    name: '梯形层架',
+    label: '梯形层架',
+    dimLabel: '800×410',
+    minX: 0.02,
+    maxX: 0.41,
+    minZ: 2.22,
+    maxZ: 3.02,
+    height: 1.70,
+    shelfYs: [0.12, 0.50, 0.88, 1.26],
+    shelfFrontXs: [0.390, 0.360, 0.329, 0.299],
+    topFrontX: 0.28,
+    matKey: 'wood_oak_natural',
+    camera: 'westWall',
+  },
+
+  // V2 西墙新件 3：旧杉木果箱 + 藤编带盖筐 + 木壳真空管收音机
+  crateStack: {
+    id: 'crateStack',
+    name: '木箱堆叠',
+    label: '木箱',
+    dimLabel: '600×380',
+    minX: 0.02,
+    maxX: 0.40,
+    minZ: 3.06,
+    maxZ: 3.66,
+    height: 0.72,
+    crateHeight: 0.30,
+    basketHeight: 0.22,
+    radioHeight: 0.20,
+    matKey: 'wood_aged_cedar',
+    camera: 'westWall',
+  },
+
+  // 南墙实木书桌（保留 V1）
   desk: {
     id: 'desk',
     name: '书桌',
@@ -63,7 +99,7 @@ export const caseworkConfig = {
     camera: 'desk',
   },
 
-  // 桌上南墙收纳（洞洞板 / 层板 / 万年历 / 黑框画）
+  // 桌上南墙收纳（保留 V1）
   deskWall: {
     pegboard: {
       minX: 0.45,
@@ -86,7 +122,7 @@ export const caseworkConfig = {
     },
   },
 
-  // 镀铬扶手椅
+  // 镀铬扶手椅（保留 V1）
   chair: {
     id: 'chair',
     name: '镀铬扶手椅',
@@ -99,30 +135,37 @@ export const caseworkConfig = {
     minZ: 3.17,
     maxZ: 3.73,
     height: 0.84,
-    rotationY: -0.16, // 面向南（+z），略微自然偏转
+    rotationY: -0.16,
     matKey: 'leather_tan',
     camera: 'desk',
   },
 
-  // 东墙南段 押入れ衣柜
-  oshiire: {
-    id: 'oshiire',
-    name: '押入れ衣柜',
-    label: '押入れ衣柜',
+  // V2 东墙重构：1.80m 和洋折衷衣柜（去天袋，下 2 抽屉 + 上 2 扇和纸襖，黄铜五金）
+  wardrobe: {
+    id: 'wardrobe',
+    name: '和洋衣柜',
+    label: '和洋衣柜',
+    dimLabel: '1310×580',
     minX: 2.17,
-    maxX: 2.77,
-    minZ: 3.03,
-    maxZ: 4.35,
-    height: 2.75,
-    lowerTopY: 2.05,
-    tenbukuroBottomY: 2.10,
-    midShelfY: 0.85,
+    maxX: 2.75,
+    minZ: 3.035,
+    maxZ: 4.345,
+    height: 1.80,
+    plinthHeight: 0.06,
+    midRailBottomY: 0.54,
+    midRailTopY: 0.57,
+    fusumaBottomY: 0.585,
+    fusumaTopY: 1.715,
+    topSlabBottomY: 1.76,
+    rodY: 1.60,
     matKey: 'washi_paper',
+    sideMatKey: 'wood_golden_teak',
     frameMatKey: 'wood_teak_brown',
+    hardwareMatKey: 'metal_brass',
     camera: 'door',
   },
 
-  // 床头柜（东墙床南侧）
+  // 床头柜（东墙床南侧，保留 V1）
   nightstand: {
     id: 'nightstand',
     name: '床头柜',
@@ -137,7 +180,10 @@ export const caseworkConfig = {
   },
 };
 
-// 供 2D 平面图与碰撞体统一读取的家具列表
+// 兼容别名（如有旧模块读 caseworkConfig.oshiire 也能拿到最新 V2 尺寸）
+caseworkConfig.oshiire = caseworkConfig.wardrobe;
+
+// 供 2D 平面图与碰撞体统一读取的 V2 家具列表（已删除 bookshelf）
 caseworkConfig.items = [
   {
     id: 'tvUnit',
@@ -154,16 +200,59 @@ caseworkConfig.items = [
     collider: true,
   },
   {
-    id: 'bookshelf',
-    name: '通顶书架',
-    label: '通顶书架',
-    minX: caseworkConfig.bookshelf.minX,
-    maxX: caseworkConfig.bookshelf.maxX,
-    minZ: caseworkConfig.bookshelf.minZ,
-    maxZ: caseworkConfig.bookshelf.maxZ,
-    height: caseworkConfig.bookshelf.height,
-    matKey: 'wood_golden_teak',
-    camera: 'desk',
+    id: 'chest',
+    name: '中古斗柜',
+    label: '中古斗柜',
+    dimLabel: '700×380',
+    minX: 0.0,
+    maxX: 0.42,
+    minZ: 1.465,
+    maxZ: 2.195,
+    planMinX: 0.02,
+    planMaxX: 0.40,
+    planMinZ: 1.48,
+    planMaxZ: 2.18,
+    height: caseworkConfig.chest.height,
+    matKey: 'wood_teak_brown',
+    camera: 'westWall',
+    shape: 'rect',
+    collider: true,
+  },
+  {
+    id: 'ladderShelf',
+    name: '梯形层架',
+    label: '梯形层架',
+    dimLabel: '800×410',
+    minX: 0.0,
+    maxX: 0.41,
+    minZ: 2.22,
+    maxZ: 3.02,
+    planMinX: 0.02,
+    planMaxX: 0.41,
+    planMinZ: 2.22,
+    planMaxZ: 3.02,
+    height: caseworkConfig.ladderShelf.height,
+    matKey: 'wood_oak_natural',
+    camera: 'westWall',
+    shape: 'rect',
+    collider: true,
+  },
+  {
+    id: 'crateStack',
+    name: '木箱堆叠',
+    label: '木箱',
+    dimLabel: '600×380',
+    minX: 0.0,
+    maxX: 0.40,
+    minZ: 3.06,
+    maxZ: 3.66,
+    planMinX: 0.02,
+    planMaxX: 0.40,
+    planMinZ: 3.06,
+    planMaxZ: 3.66,
+    height: caseworkConfig.crateStack.height,
+    matKey: 'wood_aged_cedar',
+    camera: 'westWall',
     shape: 'rect',
     collider: true,
   },
@@ -196,14 +285,19 @@ caseworkConfig.items = [
     collider: true,
   },
   {
-    id: 'oshiire',
-    name: '押入れ衣柜',
-    label: '押入れ衣柜',
-    minX: caseworkConfig.oshiire.minX,
-    maxX: caseworkConfig.oshiire.maxX,
-    minZ: caseworkConfig.oshiire.minZ,
-    maxZ: caseworkConfig.oshiire.maxZ,
-    height: caseworkConfig.oshiire.height,
+    id: 'wardrobe',
+    name: '和洋衣柜',
+    label: '和洋衣柜',
+    dimLabel: '1310×580',
+    minX: 2.17,
+    maxX: 2.77,
+    minZ: 3.035,
+    maxZ: 4.35,
+    planMinX: 2.17,
+    planMaxX: 2.75,
+    planMinZ: 3.035,
+    planMaxZ: 4.345,
+    height: caseworkConfig.wardrobe.height,
     matKey: 'washi_paper',
     camera: 'door',
     shape: 'rect',

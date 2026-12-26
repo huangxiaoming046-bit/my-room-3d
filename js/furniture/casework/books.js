@@ -1,25 +1,23 @@
-// 书本 InstancedMesh 收集器：书脊 + 封面外壳（顶点色+实例色）+ 米白书页块，全屋书本仅 2 draw calls
+// 书本 InstancedMesh 收集器：书脊 + 封面外壳（顶点色+实例色）+ 暖旧书页块，全屋书本仅 2 draw calls
 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRoundedBox, applyBoxUV } from './helpers.js';
 
-// 日杂复古书脊色板（暖旧质感、低饱和，避免荧光塑料感）
+// V2 昭和旧书脊色板（严格按 §4.3：赭、墨绿、藏青、旧米、砖红及低饱和老布面；无纯白与高饱和）
 const VINTAGE_BOOK_PALETTE = [
-  0xDDD3BF, // 旧米白
-  0xC9B99B, // 牛皮米褐
-  0x7A815A, // 橄榄绿
-  0x59654B, // 深苔绿
-  0x2B3A55, // 复古深海蓝
-  0x4A5E73, // 灰雾蓝
-  0x9C4F38, // 铁锈砖红
-  0xB87344, // 焦糖陶土
-  0xC99852, // 复古芥末黄
-  0x4A433C, // 炭棕黑
-  0x6D5A4B, // 胡桃褐
-  0xA39E93, // 暖灰布面
-  0x8C6B53, // 浅驼布面
-  0x363A3D, // 深岩灰
-  0xE3DAC8, // 宣纸白
+  0x9A6A3A, // 赭褐
+  0x3E4A3A, // 墨绿
+  0x2B3448, // 藏青
+  0xD9CCB0, // 旧米宣纸
+  0x8E3E2C, // 褪色砖红
+  0xB69E7C, // 旧牛皮米
+  0x5C644D, // 古苔橄榄
+  0x4A5463, // 蓝染灰
+  0x7A573B, // 胡桃旧布
+  0x665B50, // 暗亚麻灰
+  0xB5884E, // 复古芥末赭
+  0x3D3732, // 炭墨褐
+  0xC4B395, // 泛黄纸封
 ];
 
 function ensureWhiteVertexColors(THREE, geo) {
@@ -33,21 +31,18 @@ function ensureWhiteVertexColors(THREE, geo) {
 // 构造单位尺寸 1×1×1 的书壳几何（书脊在 +Z，左右封面夹住中间书页槽）
 function createUnitBookCoverGeometry(ctx) {
   const THREE = ctx.THREE;
-  const coverThick = 0.14; // 占总厚度比例
-  const spineThick = 0.09; // 占总进深比例
+  const coverThick = 0.14;
+  const spineThick = 0.09;
 
   const parts = [];
-  // 书脊（+Z 面）
   const spine = createRoundedBox(1.0, 1.0, spineThick, 0.03, 1);
   spine.translate(0, 0, 0.5 - spineThick / 2);
   parts.push(spine);
 
-  // 左封面（-X）
   const leftCover = createRoundedBox(coverThick, 1.0, 1.0, 0.025, 1);
   leftCover.translate(-0.5 + coverThick / 2, 0, 0);
   parts.push(leftCover);
 
-  // 右封面（+X）
   const rightCover = createRoundedBox(coverThick, 1.0, 1.0, 0.025, 1);
   rightCover.translate(0.5 - coverThick / 2, 0, 0);
   parts.push(rightCover);
@@ -93,36 +88,35 @@ export class BookCollector {
     this.entries.push({ x, y, z, w, h, d, rotX, rotY, rotZ, color: col });
   }
 
-  // 在西墙书架层板上排一整排竖放书（书脊朝 +X 房间方向，偶有倾斜与横叠）
+  // 在西墙层板上排一排竖放旧书（书脊朝 +X 房间方向）
   addWestShelfRow({
-    xBack = 0.03,
+    xBack = 0.04,
     xFront = 0.31,
     yBottom,
     zStart,
     zEnd,
-    maxHeight = 0.28,
-    minHeight = 0.18,
+    maxHeight = 0.26,
+    minHeight = 0.17,
     rng,
-    allowStack = true,
+    allowStack = false,
     allowLean = true,
+    maxCount = 999,
   }) {
-    let cursorZ = zStart + 0.008;
-    const limitZ = zEnd - 0.012;
+    let cursorZ = zStart + 0.006;
+    const limitZ = zEnd - 0.008;
     let count = 0;
 
-    while (cursorZ < limitZ - 0.025) {
-      // 偶尔插入一小叠横放书（参考 5.png / 6.png）
+    while (cursorZ < limitZ - 0.020 && count < maxCount) {
       if (allowStack && count > 3 && cursorZ + 0.20 < limitZ && rng() < 0.14) {
         const stackW = 0.16 + rng() * 0.04;
-        const stackCount = 3 + Math.floor(rng() * 3);
+        const stackCount = 3 + Math.floor(rng() * 2);
         let sy = yBottom;
         const stackCenterZ = cursorZ + stackW * 0.5 + 0.006;
         for (let k = 0; k < stackCount; k++) {
-          const thick = 0.018 + rng() * 0.014;
+          const thick = 0.017 + rng() * 0.012;
           const bh = stackW - k * 0.006;
-          const bd = 0.17 + rng() * 0.05;
-          const xCenter = xFront - bd * 0.5 - rng() * 0.015;
-          // 平躺：绕 X/Z 翻转，使厚度沿 Y、书脊朝 +X
+          const bd = Math.min(xFront - xBack - 0.02, 0.16 + rng() * 0.04);
+          const xCenter = xFront - bd * 0.5 - rng() * 0.012;
           this.addBook({
             x: xCenter,
             y: sy + thick * 0.5,
@@ -137,23 +131,21 @@ export class BookCollector {
           });
           sy += thick + 0.0005;
         }
-        cursorZ += stackW + 0.018;
+        cursorZ += stackW + 0.016;
         count += stackCount;
         continue;
       }
 
-      const w = 0.014 + rng() * 0.026; // 书厚 14-40mm
+      const w = 0.013 + rng() * 0.021; // 13-34mm，确保一排可放 ~22 本
       if (cursorZ + w > limitZ) break;
       const h = minHeight + rng() * (maxHeight - minHeight);
-      const d = Math.min(xFront - xBack - 0.01, 0.15 + rng() * 0.075);
-      // 书脊略参差对齐在靠前位置
-      const spineX = xFront - 0.008 - rng() * 0.026;
+      const d = Math.min(xFront - xBack - 0.015, 0.145 + rng() * 0.055);
+      const spineX = xFront - 0.012 - rng() * 0.022;
       const xCenter = spineX - d * 0.5;
 
-      // 末尾留空时最后一本书稍微斜靠
       const remaining = limitZ - (cursorZ + w);
-      if (allowLean && remaining < 0.065 && remaining > 0.032 && rng() < 0.7) {
-        const tilt = 0.20 + rng() * 0.09; // 绕 X 轴倾倒
+      if (allowLean && remaining < 0.055 && remaining > 0.028 && rng() < 0.65) {
+        const tilt = 0.18 + rng() * 0.08;
         this.addBook({
           x: xCenter,
           y: yBottom + (h * 0.5) * Math.cos(tilt) + (w * 0.5) * Math.sin(tilt),
@@ -166,6 +158,7 @@ export class BookCollector {
           rotZ: 0,
           rng,
         });
+        count++;
         break;
       }
 
@@ -176,37 +169,50 @@ export class BookCollector {
         w,
         h,
         d,
-        rotX: (rng() - 0.5) * 0.015,
+        rotX: (rng() - 0.5) * 0.014,
         rotY: Math.PI * 0.5 + (rng() - 0.5) * 0.03,
         rotZ: 0,
         rng,
       });
 
-      cursorZ += w + 0.0015 + rng() * 0.002;
+      cursorZ += w + 0.0012 + rng() * 0.0018;
       count++;
     }
+    return cursorZ;
   }
 
-  // 在平面上添加一叠平放的书（用于书桌、床头柜等）
-  addHorizontalStack({ x, yBottom, z, count = 3, baseLength = 0.24, baseDepth = 0.18, yaw = 0, rng }) {
+  // 在平面上添加一叠平放的书（返回叠顶精确 Y）
+  addHorizontalStack({
+    x,
+    yBottom,
+    z,
+    count = 3,
+    baseLength = 0.24,
+    baseDepth = 0.18,
+    yaw = 0,
+    rng,
+    exactTotalHeight = null,
+  }) {
     let sy = yBottom;
     for (let i = 0; i < count; i++) {
-      const thick = 0.016 + rng() * 0.014;
-      const len = baseLength * (1 - i * 0.06 - rng() * 0.04);
-      const dep = baseDepth * (1 - i * 0.05 - rng() * 0.03);
+      const thick = exactTotalHeight !== null
+        ? exactTotalHeight / count
+        : 0.016 + rng() * 0.014;
+      const len = baseLength * (1 - i * 0.06 - (rng ? rng() * 0.03 : 0));
+      const dep = baseDepth * (1 - i * 0.05 - (rng ? rng() * 0.02 : 0));
       this.addBook({
-        x: x + (rng() - 0.5) * 0.012,
+        x: x + (rng ? (rng() - 0.5) * 0.008 : 0),
         y: sy + thick * 0.5,
-        z: z + (rng() - 0.5) * 0.012,
+        z: z + (rng ? (rng() - 0.5) * 0.008 : 0),
         w: thick,
         h: len,
         d: dep,
         rotX: 0,
-        rotY: yaw + (rng() - 0.5) * 0.12,
+        rotY: yaw + (rng ? (rng() - 0.5) * 0.09 : 0),
         rotZ: Math.PI * 0.5,
         rng,
       });
-      sy += thick + 0.0005;
+      sy += thick + 0.0002;
     }
     return sy;
   }
