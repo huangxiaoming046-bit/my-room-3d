@@ -120,9 +120,9 @@ export function createFloorplan(ctx, { uiRoot, onSelectFurniture } = {}) {
 
   const bed = pickBounds(cw, ['bed'], { minX: 0.72, maxX: 2.75, minZ: 0.02, maxZ: 1.37, label: '床', dimLabel: '1350×2000', camera: 'bay' });
   const nightstand = pickBounds(cw, ['nightstand'], { minX: 2.35, maxX: 2.77, minZ: 1.44, maxZ: 1.84, label: '床头柜', camera: 'bay' });
-  const chest = pickBounds(cw, ['chest'], { minX: 0.02, maxX: 0.40, minZ: 1.38, maxZ: 2.22, label: '胡桃矮柜', dimLabel: '840×380', camera: 'westWall' });
-  const shelf = pickBounds(cw, ['ladderShelf'], { minX: 0.02, maxX: 0.38, minZ: 2.30, maxZ: 3.28, label: '黑铁展架', dimLabel: '980×360', camera: 'westWall' });
-  const desk = pickBounds(cw, ['desk'], { minX: 0.0, maxX: 1.60, minZ: 3.73, maxZ: 4.35, label: '书桌', dimLabel: '1600×620', camera: 'desk' });
+  const chest = pickBounds(cw, ['chest'], { minX: 0.02, maxX: 0.36, minZ: 1.62, maxZ: 2.42, label: '胡桃矮柜', dimLabel: '800×340', camera: 'westWall' });
+  const shelf = pickBounds(cw, ['ladderShelf'], { minX: 0.02, maxX: 0.36, minZ: 2.50, maxZ: 3.46, label: '黑铁展架', dimLabel: '960×340', camera: 'westWall' });
+  const desk = pickBounds(cw, ['desk'], { minX: 0.0, maxX: 1.85, minZ: 3.73, maxZ: 4.35, label: '书桌', dimLabel: '1850×620', camera: 'desk' });
   const chair = pickBounds(cw, ['chair'], { minX: 0.62, maxX: 1.18, minZ: 3.17, maxZ: 3.73, label: '椅', camera: 'desk' });
   const wardrobe = pickBounds(cw, ['wardrobe'], { minX: 2.17, maxX: 2.75, minZ: 3.035, maxZ: 4.345, label: '次净衣·和洋衣柜', camera: 'door' });
   const poster = cw.poster || { minZ: 0.44, maxZ: 0.99 };
@@ -214,10 +214,10 @@ export function createFloorplan(ctx, { uiRoot, onSelectFurniture } = {}) {
 
     // 西墙：胡桃矮柜
     parts.push(rect(chest.minX, chest.minZ, chest.maxX, chest.maxZ, `fill="${C.wood}" stroke="${C.woodDark}" stroke-width="${px(1.1)}" rx="${px(2)}"`));
-    parts.push(line(chest.minX + 0.02, 1.80, chest.maxX - 0.02, 1.80, `stroke="${C.woodDark}" stroke-width="${px(0.6)}"`));
-    parts.push(circle(0.21, 1.54, 0.045, `fill="${C.brass}" stroke="${C.woodDark}" stroke-width="${px(0.5)}"`));
-    parts.push(label((chest.minX + chest.maxX) / 2 + 0.02, 2.02, '胡桃矮柜', { fs: 9, color: C.ink }));
-    parts.push(label((chest.minX + chest.maxX) / 2 + 0.02, 2.14, '840×380', { fs: 8, color: C.sub }));
+    parts.push(line(chest.minX + 0.02, (chest.minZ + chest.maxZ) / 2, chest.maxX - 0.02, (chest.minZ + chest.maxZ) / 2, `stroke="${C.woodDark}" stroke-width="${px(0.6)}"`));
+    parts.push(circle(0.19, chest.minZ + 0.16, 0.045, `fill="${C.brass}" stroke="${C.woodDark}" stroke-width="${px(0.5)}"`));
+    parts.push(label((chest.minX + chest.maxX) / 2 + 0.01, chest.maxZ - 0.22, '胡桃矮柜', { fs: 8.5, color: C.ink }));
+    parts.push(label((chest.minX + chest.maxX) / 2 + 0.01, chest.maxZ - 0.10, '800×340', { fs: 7.5, color: C.sub }));
 
     // 西墙：黑铁展架
     parts.push(rect(shelf.minX, shelf.minZ, shelf.maxX, shelf.maxZ, `fill="${C.woodLight}" stroke="${C.metal}" stroke-width="${px(1.2)}" rx="${px(2)}"`));
@@ -225,16 +225,16 @@ export function createFloorplan(ctx, { uiRoot, onSelectFurniture } = {}) {
       const zz = shelf.minZ + (shelf.maxZ - shelf.minZ) * i / 5;
       parts.push(line(shelf.minX + 0.02, zz, shelf.maxX - 0.02, zz, `stroke="${C.metal}" stroke-width="${px(0.5)}" stroke-opacity="0.6"`));
     }
-    parts.push(label((shelf.minX + shelf.maxX) / 2, (shelf.minZ + shelf.maxZ) / 2 - 0.08, '黑铁展架', { fs: 9, color: C.ink }));
-    parts.push(label((shelf.minX + shelf.maxX) / 2, (shelf.minZ + shelf.maxZ) / 2 + 0.06, '980×360', { fs: 8, color: C.sub }));
+    parts.push(label((shelf.minX + shelf.maxX) / 2, (shelf.minZ + shelf.maxZ) / 2 - 0.08, '黑铁展架', { fs: 8.5, color: C.ink }));
+    parts.push(label((shelf.minX + shelf.maxX) / 2, (shelf.minZ + shelf.maxZ) / 2 + 0.06, '960×340', { fs: 7.5, color: C.sub }));
 
     // 南墙：书桌 + 椅 + 大绿植
     parts.push(rect(desk.minX, desk.minZ, desk.maxX, desk.maxZ, `fill="${C.woodDark}" stroke="${C.woodDark}" stroke-width="${px(1.1)}" rx="${px(2)}"`));
-    parts.push(label((desk.minX + desk.maxX) / 2, (desk.minZ + desk.maxZ) / 2, '书桌 1600×620', { fs: 10, color: C.paper, weight: 600 }));
+    parts.push(label((desk.minX + desk.maxX) / 2, (desk.minZ + desk.maxZ) / 2, '书桌 1850×620', { fs: 10, color: C.paper, weight: 600 }));
     parts.push(circle((chair.minX + chair.maxX) / 2, (chair.minZ + chair.maxZ) / 2, 0.26, `fill="${C.fabricHoney}" stroke="${C.woodDark}" stroke-width="${px(0.9)}"`));
     parts.push(label((chair.minX + chair.maxX) / 2, (chair.minZ + chair.maxZ) / 2, '椅', { fs: 9, color: C.ink }));
-    parts.push(circle(1.72, 4.18, 0.12, `fill="${C.plant}" fill-opacity="0.78" stroke="${C.plant}" stroke-width="${px(0.8)}"`));
-    parts.push(label(1.72, 4.18, '绿植', { fs: 7.5, color: C.paper }));
+    parts.push(circle(2.01, 4.04, 0.14, `fill="${C.plant}" fill-opacity="0.78" stroke="${C.plant}" stroke-width="${px(0.8)}"`));
+    parts.push(label(2.01, 4.04, '绿植', { fs: 7.5, color: C.paper }));
 
     // 东墙衣柜（分体）
     parts.push(rect(wardrobe.minX, wardrobe.minZ, wardrobe.maxX, wardrobe.maxZ, `fill="${C.paper}" stroke="${C.woodDark}" stroke-width="${px(1.1)}" rx="${px(2)}"`));
@@ -270,11 +270,11 @@ export function createFloorplan(ctx, { uiRoot, onSelectFurniture } = {}) {
 
     // 尺寸链
     parts.push(dimH(0, W, -0.96, 0, '2770'));
-    parts.push(dimH(0, 1.60, D + 0.28, D, '1600'));
+    parts.push(dimH(0, 1.85, D + 0.28, D, '1850'));
     parts.push(dimV(0, D, -0.44, 0, '4350'));
     parts.push(dimV(0.02, 1.37, -0.22, 0, '1350', { fs: 9 }));
-    parts.push(dimV(1.38, 2.22, -0.22, 0, '840', { fs: 9 }));
-    parts.push(dimV(2.30, 3.28, -0.22, 0, '980', { fs: 9 }));
+    parts.push(dimV(1.62, 2.42, -0.22, 0, '800', { fs: 9 }));
+    parts.push(dimV(2.50, 3.46, -0.22, 0, '960', { fs: 9 }));
     parts.push(dimV(3.035, 4.345, W + 0.28, W, '1310', { fs: 9 }));
 
     // 标题（位于飘窗上方干净留白区）

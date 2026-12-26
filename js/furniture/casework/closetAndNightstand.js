@@ -205,21 +205,56 @@ export function buildWardrobe(ctx, cfg) {
     radius: 0.003,
   });
 
-  // 2 个宽抽屉（y 0.075..0.300 & 0.315..0.540）
-  const drawerH = 0.225;
-  const drawerYs = [0.075 + drawerH / 2, 0.315 + drawerH / 2];
-  for (const dy of drawerYs) {
-    batch.addBox('wood_golden_teak', maxX - minX - 0.010, drawerH, southInnerW - 0.010, {
-      pos: [(minX + maxX) / 2, dy, southInnerMidZ],
-      grain: 'z',
-      radius: 0.004,
-    });
-    // 内凹胡桃木拉手槽
-    batch.addBox('wood_teak_brown', 0.012, 0.030, 0.30, {
-      pos: [minX + 0.006, dy + 0.06, southInnerMidZ],
-      radius: 0.003,
-    });
-  }
+  // V3.3 下部合并为 1 个大型棉被/换季衣物推拉门通仓（净尺寸 86×50×48cm ≈ 206L，0cm 开门半径不撞书桌绿植）
+  const lowBayH = midRailBottomY - plinthH; // 0.48m
+  const lowBayMidY = plinthH + lowBayH / 2;
+  // 仓底板
+  batch.addBox('wood_golden_teak', maxX - minX - 0.02, 0.018, southInnerW, {
+    pos: [(minX + maxX) / 2, plinthH + 0.009, southInnerMidZ],
+    grain: 'z',
+    radius: 0.002,
+  });
+  // 仓内展示：1 床折叠厚冬被（左）+ 过季厚衣收纳袋（右），清晰验证容积充裕
+  batch.addBox('fabric_linen_oat', 0.42, 0.24, 0.42, {
+    pos: [minX + 0.30, plinthH + 0.14, southInnerZ0 + 0.24],
+    radius: 0.045,
+    segments: 2,
+  });
+  batch.addBox('fabric_stripe_cream', 0.40, 0.14, 0.40, {
+    pos: [minX + 0.30, plinthH + 0.33, southInnerZ0 + 0.24],
+    radius: 0.032,
+    segments: 2,
+  });
+  batch.addBox('fabric_olive', 0.40, 0.26, 0.34, {
+    pos: [minX + 0.30, plinthH + 0.15, southInnerZ1 - 0.20],
+    radius: 0.030,
+    segments: 2,
+  });
+  // 双扇胡桃木推拉移门（北扇微微滑开 10cm 露出棉被一角，无外拉抽屉零碰撞）
+  const lowDoorW = southInnerW / 2 + 0.015;
+  const lowDoorH = lowBayH - 0.018;
+  // 北扇（外轨，微开向南偏移 0.10m）
+  const lowNorthZ = southInnerZ0 + lowDoorW / 2 + 0.10;
+  batch.addBox('wood_golden_teak', 0.016, lowDoorH, lowDoorW, {
+    pos: [minX + 0.012, lowBayMidY, lowNorthZ],
+    grain: 'z',
+    radius: 0.003,
+  });
+  batch.addBox('wood_teak_brown', 0.006, 0.10, 0.018, {
+    pos: [minX + 0.004, lowBayMidY, lowNorthZ - lowDoorW / 2 + 0.045],
+    radius: 0.002,
+  });
+  // 南扇（内轨，靠南关闭）
+  const lowSouthZ = southInnerZ1 - lowDoorW / 2;
+  batch.addBox('wood_golden_teak', 0.016, lowDoorH, lowDoorW, {
+    pos: [minX + 0.030, lowBayMidY, lowSouthZ],
+    grain: 'z',
+    radius: 0.003,
+  });
+  batch.addBox('wood_teak_brown', 0.006, 0.10, 0.018, {
+    pos: [minX + 0.022, lowBayMidY, lowSouthZ + lowDoorW / 2 - 0.045],
+    radius: 0.002,
+  });
 
   // 中横档（y 0.54..0.57）
   batch.addBox('wood_teak_brown', maxX - minX - 0.004, midRailTopY - midRailBottomY, southInnerW, {

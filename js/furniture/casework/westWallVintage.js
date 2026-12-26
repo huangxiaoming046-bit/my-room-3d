@@ -219,7 +219,7 @@ export function buildLadderShelf(ctx, cfg, bookCollector) {
   group.add(ledGroup);
 
   if (typeof ctx.addAnchor === 'function') {
-    ctx.addAnchor('shelfLight', new THREE.Vector3(0.24, 1.38, 2.79));
+    ctx.addAnchor('shelfLight', new THREE.Vector3(0.24, 1.38, 2.98));
     ctx.addAnchor('figureLight', new THREE.Vector3(0.24, 1.18, 2.79));
   }
 

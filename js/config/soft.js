@@ -140,13 +140,13 @@ export const SOFT = {
     anchorY: 0.66,
   },
 
-  // V3 §4: Vintage chest table lamp (brass stem + pleated oatmeal fabric shade)
-  // Chest top y=0.80, x 0.02..0.40, z 1.38..2.22
+  // V3.3: Vintage chest table lamp (brass stem + pleated oatmeal fabric shade)
+  // Chest top y=0.80, x 0.02..0.36, z 1.62..2.42
   chestLamp: {
     id: 'chestLamp',
     label: '斗柜台灯',
-    x: 0.21,
-    z: 1.54,
+    x: 0.19,
+    z: 1.78,
     baseY: 0.80,
     totalHeight: 0.42,
     shadeBottomY: 0.98,
@@ -188,17 +188,17 @@ export const SOFT = {
       id: 'plant_large',
       label: '绿植',
       colorKey: 'plant_leaf',
-      // Tucked beside the 1.60m desk east edge along south wall, leaving 33.5cm+ clearance for wardrobe drawers (2/3 open)
-      x: 1.72,
-      z: 4.18,
+      // V3.3: Restored beside the 1.85m desk east edge along south wall (wardrobe lower bay is now zero-swing sliding doors)
+      x: 2.01,
+      z: 4.04,
       y: 0.0,
-      potRadius: 0.115,
-      potHeight: 0.24,
-      totalHeight: 1.40,
-      minX: 1.605,
-      maxX: 1.835,
-      minZ: 4.065,
-      maxZ: 4.295,
+      potRadius: 0.125,
+      potHeight: 0.25,
+      totalHeight: 1.42,
+      minX: 1.88,
+      maxX: 2.14,
+      minZ: 3.91,
+      maxZ: 4.17,
     },
     desk: {
       id: 'plant_desk',
@@ -290,38 +290,38 @@ export const SOFT = {
       maxY: 1.68,
       depth: 0.022,
     },
-    // V3 §4: chest top items (chest top y=0.80)
-    chestCup: { x: 0.22, y: 0.86, z:2.04 }, // sits atop 2 flat books (h=0.06 on y=0.80)
-    chestFrame: { x: 0.05, y: 0.80, z: 2.14, width: 0.12, height: 0.16 },
+    // V3.3: chest top items (chest top y=0.80, x 0.02..0.36, z 1.62..2.42)
+    chestCup: { x: 0.20, y: 0.86, z: 2.24 }, // sits atop 2 flat books (h=0.06 on y=0.80)
+    chestFrame: { x: 0.05, y: 0.80, z: 2.34, width: 0.12, height: 0.16 },
     wallArtA: {
       wallX: 0.0,
       depth: 0.022,
       minY: 1.16,
       maxY: 1.56,
-      minZ: 1.80,
-      maxZ: 2.12,
+      minZ: 2.00,
+      maxZ: 2.32,
     },
     wallArtB: {
       wallX: 0.0,
       depth: 0.018,
       minY: 1.44,
       maxY: 1.68,
-      minZ: 1.54,
-      maxZ: 1.74,
+      minZ: 1.74,
+      maxZ: 1.94,
     },
-    // V3 §4: ladder shelf 4th tier (y=1.24) trailing pothos
+    // V3.3: ladder shelf 4th tier (y=1.24, z 2.50..3.46) trailing pothos
     shelfPothos: {
-      x: 0.20,
+      x: 0.19,
       y: 1.24,
-      z: 2.42,
+      z: 2.62,
       potRadius: 0.052,
       potHeight: 0.072,
     },
-    // V3 §4: ladder shelf 2nd tier (y=0.44) small succulent
+    // V3.3: ladder shelf 2nd tier (y=0.44, z 2.50..3.46) small succulent
     shelfSucculent: {
-      x: 0.19,
+      x: 0.18,
       y: 0.44,
-      z: 2.34,
+      z: 2.54,
       potRadius: 0.042,
       potHeight: 0.056,
     },

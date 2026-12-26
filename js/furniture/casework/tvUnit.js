@@ -82,12 +82,12 @@ export function buildTvUnit(ctx) {
 
   const batch = new GeometryBatcher(ctx);
 
-  // 1. Four discreet matte-black mini casters (y = 0..0.044)
+  // 1. Four discreet matte-black mini casters (slimmed depth 0.38m -> strictly passes 43.8cm bed-to-chest diagonal gap!)
   const casterPos = [
-    [-0.295, -0.16],
-    [0.295, -0.16],
-    [-0.295, 0.15],
-    [0.295, 0.15],
+    [-0.285, -0.145],
+    [0.285, -0.145],
+    [-0.285, 0.135],
+    [0.285, 0.135],
   ];
   for (const [cx, cz] of casterPos) {
     batch.addCylinder('metal_black', 0.020, 0.020, 0.016, 14, {
@@ -99,33 +99,33 @@ export function buildTvUnit(ctx) {
     });
   }
 
-  // 2. Continuous bent chrome tubular steel C-frame (slides under 20cm high-leg bed!)
+  // 2. Continuous bent chrome tubular steel C-frame (38cm deep, slides effortlessly through 43.8cm gap & under 20cm bed!)
   const tubeR = 0.010;
-  for (const sx of [-0.295, 0.295]) {
+  for (const sx of [-0.285, 0.285]) {
     const pts = [
-      [sx, 0.052, 0.16],
-      [sx, 0.052, -0.12],
-      [sx, 0.058, -0.17],
-      [sx, 0.14, -0.175],
-      [sx, 0.58, -0.175],
-      [sx, 0.655, -0.17],
-      [sx, 0.664, -0.10],
-      [sx, 0.664, 0.16],
+      [sx, 0.052, 0.145],
+      [sx, 0.052, -0.105],
+      [sx, 0.058, -0.155],
+      [sx, 0.14, -0.160],
+      [sx, 0.58, -0.160],
+      [sx, 0.655, -0.155],
+      [sx, 0.664, -0.09],
+      [sx, 0.664, 0.145],
     ];
     batch.addTube('metal_chrome', pts, tubeR, 32, 10, { tension: 0.22 });
   }
   // Rear chrome cross-bars
-  batch.addCylinder('metal_chrome', tubeR, tubeR, 0.59, 12, {
-    pos: [0, 0.052, -0.17],
+  batch.addCylinder('metal_chrome', tubeR, tubeR, 0.57, 12, {
+    pos: [0, 0.052, -0.155],
     rot: [0, 0, Math.PI / 2],
   });
-  batch.addCylinder('metal_chrome', tubeR, tubeR, 0.59, 12, {
-    pos: [0, 0.655, -0.17],
+  batch.addCylinder('metal_chrome', tubeR, tubeR, 0.57, 12, {
+    pos: [0, 0.655, -0.155],
     rot: [0, 0, Math.PI / 2],
   });
 
-  // 3. Warm walnut rounded tabletop (0.65 x 0.42 x 0.022 at y = 0.680)
-  batch.addBox('wood_golden_teak', 0.65, 0.022, 0.42, {
+  // 3. Warm walnut rounded tabletop (0.62 x 0.38 x 0.022 at y = 0.680)
+  batch.addBox('wood_golden_teak', 0.62, 0.022, 0.38, {
     pos: [0, 0.680, 0],
     grain: 'x',
     radius: 0.007,
