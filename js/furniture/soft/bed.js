@@ -9,24 +9,23 @@ import {
 } from './cloth.js';
 
 /**
- * V3 Bed — 1.35m × 2.0m high-leg slatted bed.
+ * V3.4 Bed — 1.35m × 2.0m 实木大板悬浮高箱床（木兜·朴致风格）.
  * Reads all dimensions from cfg (minX=0.72, maxX=2.75, minZ=0.02, maxZ=1.37).
- * - Teak-brown rounded frame + chrome U-shaped tubular legs (20cm clearance)
- * - Recessed slats + center support rail
- * - Rounded mattress with striped fitted sheet
- * - Hero draped olive-green duvet with head fold-back
- * - Two striped sleeping pillows
- * - Zero-clip cream striped fringed throw blanket
- * - Navy / honey plush accent pillows (north edge strictly z >= 0.04)
- * - Two flat under-bed storage boxes (rattan / oat linen) in y 0.005..0.175 zone
+ * - 0.98m tall solid golden-teak slab headboard with gently rounded top corners
+ * - 280mm tall cantilevered mitered solid-wood outer box apron + crisp mattress rim
+ * - 13cm-recessed dark teak floating storage-box plinth (大容量悬浮高箱体)
+ * - Rounded mattress (topY=0.48) + draped olive duvet + striped pillows + throw + accent pillows
  */
 export function buildBed(ctx, cfg) {
   const group = new THREE.Group();
   group.name = 'soft_bed';
 
-  const { minX, maxX, minZ, maxZ, frameBottomY, frameTopY, mattress } = cfg;
-  const frameH = frameTopY - frameBottomY;
-  const frameMidY = (frameBottomY + frameTopY) * 0.5;
+  const { minX, maxX, minZ, maxZ, mattress } = cfg;
+  const boxTopY = 0.28;       // 280mm 悬浮大板箱体总高
+  const apronBotY = 0.105;    // 悬浮外框底部离地 10.5cm
+  const apronH = boxTopY - apronBotY;
+  const apronMidY = (apronBotY + boxTopY) * 0.5;
+  const rimH = 0.026;         // 床沿微起边，稳固嵌入床垫
   const railT = 0.032;
 
   const lenX = maxX - minX;
@@ -34,91 +33,102 @@ export function buildBed(ctx, cfg) {
   const midX = (minX + maxX) * 0.5;
   const midZ = (minZ + maxZ) * 0.5;
 
-  // --- 1. Teak Brown Bed Frame (merged into 1 draw call) ---
+  // --- 1. Solid Wood Headboard + Cantilevered Floating Box Frame (wood_golden_teak) ---
   const woodParts = [];
-  const addWoodPart = (w, h, d, x, y, z, grain, offset = [0, 0]) => {
-    const g = new RoundedBoxGeometry(w, h, d, 3, 0.005);
+  const addWoodPart = (w, h, d, x, y, z, grain, offset = [0, 0], radius = 0.005) => {
+    const g = new RoundedBoxGeometry(w, h, d, 3, radius);
     ctx.uv(g, { grain, scale: 1, offset });
     g.translate(x, y, z);
     woodParts.push(g);
   };
 
-  // North & South long rails
-  addWoodPart(lenX, frameH, railT, midX, frameMidY, minZ + railT * 0.5, 'x', [0, 0]);
-  addWoodPart(lenX, frameH, railT, midX, frameMidY, maxZ - railT * 0.5, 'x', [0.35, 0.2]);
+  // 1a. Rounded-top solid-wood slab headboard (east end, height 0.98m, cleanly below y=1.05 corkboard)
+  const hbT = 0.042;
+  const hbH = 0.98;
+  const hbW = lenZ + 0.016;
+  const hbR = 0.055; // rounded upper corners matching 朴致 style
+  const hbShape = new THREE.Shape();
+  const hw = hbW * 0.5;
+  hbShape.moveTo(-hw, 0);
+  hbShape.lineTo(hw, 0);
+  hbShape.lineTo(hw, hbH - hbR);
+  hbShape.absarc(hw - hbR, hbH - hbR, hbR, 0, Math.PI * 0.5, false);
+  hbShape.lineTo(-hw + hbR, hbH);
+  hbShape.absarc(-hw + hbR, hbH - hbR, hbR, Math.PI * 0.5, Math.PI, false);
+  hbShape.closePath();
 
-  // Foot (West) rail & Head (East) rail (head rail slightly taller as a clean low lip)
-  addWoodPart(railT, frameH, lenZ - railT * 2, minX + railT * 0.5, frameMidY, midZ, 'z', [0.1, 0]);
-  addWoodPart(0.038, frameH + 0.025, lenZ, maxX - 0.019, frameMidY + 0.0125, midZ, 'z', [0.4, 0.1]);
+  const hbGeo = new THREE.ExtrudeGeometry(hbShape, {
+    depth: hbT - 0.010,
+    bevelEnabled: true,
+    bevelThickness: 0.005,
+    bevelSize: 0.005,
+    bevelSegments: 3,
+    curveSegments: 14,
+  });
+  // ExtrudeGeometry builds in XY plane (+Z depth); rotate so width spans Z and thickness spans X
+  hbGeo.rotateY(Math.PI * 0.5);
+  hbGeo.translate(maxX - hbT + 0.005, 0.005, midZ);
+  ctx.uv(hbGeo, { grain: 'z', scale: 0.85, offset: [0.15, 0.05] });
+  woodParts.push(hbGeo);
 
-  // Recessed interior slats & center support rail
-  addWoodPart(lenX - 0.08, 0.035, 0.055, midX, frameBottomY + 0.035, midZ, 'x');
-  const slatCount = 7;
-  for (let i = 0; i < slatCount; i++) {
-    const sx = minX + 0.14 + (i / (slatCount - 1)) * (lenX - 0.28);
-    addWoodPart(0.075, 0.018, lenZ - railT * 2 - 0.01, sx, frameBottomY + 0.052, midZ, 'z', [i * 0.13, 0]);
-  }
+  // Headboard rear support cheeks (flush side legs under the head end, y=0..0.115)
+  addWoodPart(0.14, 0.115, 0.036, maxX - 0.075, 0.0575, minZ + 0.022, 'x', [0.1, 0.2], 0.003);
+  addWoodPart(0.14, 0.115, 0.036, maxX - 0.075, 0.0575, maxZ - 0.022, 'x', [0.2, 0.2], 0.003);
+
+  // 1b. Chunky cantilevered floating outer apron (280mm top, 105mm bottom — crisp solid wood slab look)
+  const deckLenX = lenX - hbT + 0.008;
+  const deckMidX = minX + deckLenX * 0.5;
+  // North & South thick outer rails
+  addWoodPart(deckLenX, apronH, railT, deckMidX, apronMidY, minZ + railT * 0.5, 'x', [0, 0], 0.004);
+  addWoodPart(deckLenX, apronH, railT, deckMidX, apronMidY, maxZ - railT * 0.5, 'x', [0.35, 0.18], 0.004);
+  // Foot (West) thick outer rail
+  addWoodPart(railT, apronH, lenZ - railT * 2, minX + railT * 0.5, apronMidY, midZ, 'z', [0.12, 0.04], 0.004);
+
+  // Subtle recessed mattress cradle lip (+2.6cm around N/S/W edges)
+  const lipY = boxTopY + rimH * 0.5 - 0.002;
+  addWoodPart(deckLenX, rimH, 0.022, deckMidX, lipY, minZ + 0.011, 'x', [0.1, 0.3], 0.003);
+  addWoodPart(deckLenX, rimH, 0.022, deckMidX, lipY, maxZ - 0.011, 'x', [0.4, 0.3], 0.003);
+  addWoodPart(0.022, rimH, lenZ - 0.044, minX + 0.011, lipY, midZ, 'z', [0.2, 0.3], 0.003);
+
+  // Solid wood top deck platform inside frame (sits cleanly beneath mattress bottomY=0.26)
+  addWoodPart(deckLenX - railT, 0.026, lenZ - railT * 2, deckMidX + railT * 0.5, boxTopY - 0.022, midZ, 'x', [0.2, 0.1], 0.003);
 
   const frameGeo = safeMerge(woodParts);
   for (const g of woodParts) g.dispose();
-  const frameMesh = new THREE.Mesh(frameGeo, ctx.mat('wood_teak_brown'));
+  const frameMesh = new THREE.Mesh(frameGeo, ctx.mat('wood_golden_teak'));
   frameMesh.name = 'bed_frame';
   group.add(frameMesh);
 
-  // --- 2. Chrome U-Shaped Tubular Legs ---
-  const chromeParts = [];
-  const padParts = [];
-  const tubeR = 0.0135;
-  const legYTop = frameBottomY + 0.012;
-  const legYBot = tubeR + 0.004; // rests cleanly on thin rubber pad touching y=0
+  // --- 2. Recessed Dark-Teak Floating High-Box Storage Plinth (13cm inset on W/N/S) ---
+  const plinthParts = [];
+  const insetW = 0.13;
+  const insetNS = 0.12;
+  const pMinX = minX + insetW;
+  const pMaxX = maxX - 0.06;
+  const pMinZ = minZ + insetNS;
+  const pMaxZ = maxZ - insetNS;
+  const pLenX = pMaxX - pMinX;
+  const pLenZ = pMaxZ - pMinZ;
+  const pMidX = (pMinX + pMaxX) * 0.5;
+  const pMidZ = (pMinZ + pMaxZ) * 0.5;
+  const pH = apronBotY + 0.012; // tucks slightly inside outer apron for zero gap
 
-  const cornerSpecs = [
-    { x: minX + 0.055, outerZ: maxZ - 0.008, innerZ: maxZ - 0.125 }, // SW (foot-south)
-    { x: minX + 0.055, outerZ: minZ + 0.008, innerZ: minZ + 0.125 }, // NW (foot-north)
-    { x: maxX - 0.055, outerZ: maxZ - 0.008, innerZ: maxZ - 0.125 }, // SE (head-south)
-    { x: maxX - 0.055, outerZ: minZ + 0.008, innerZ: minZ + 0.125 }, // NE (head-north)
-  ];
+  const plinthGeo = new RoundedBoxGeometry(pLenX, pH, pLenZ, 2, 0.004);
+  ctx.uv(plinthGeo, { grain: 'x', scale: 1.0, offset: [0.1, 0.1] });
+  plinthGeo.translate(pMidX, pH * 0.5 + 0.004, pMidZ);
+  plinthParts.push(plinthGeo);
 
-  for (const c of cornerSpecs) {
-    const dir = Math.sign(c.innerZ - c.outerZ);
-    const zOut = c.outerZ;
-    const zIn = c.innerZ;
-    const curveR = 0.042;
-    const pts = [
-      new THREE.Vector3(c.x, frameTopY - 0.006, zOut + -dir * 0.008),
-      new THREE.Vector3(c.x, frameBottomY + 0.01, zOut + -dir * 0.008),
-      new THREE.Vector3(c.x, legYBot + curveR, zOut),
-      new THREE.Vector3(c.x, legYBot + curveR * 0.24, zOut + dir * curveR * 0.28),
-      new THREE.Vector3(c.x, legYBot, zOut + dir * curveR),
-      new THREE.Vector3(c.x, legYBot, zIn - dir * curveR),
-      new THREE.Vector3(c.x, legYBot + curveR * 0.24, zIn - dir * curveR * 0.28),
-      new THREE.Vector3(c.x, legYBot + curveR, zIn),
-      new THREE.Vector3(c.x, legYTop, zIn),
-    ];
-    const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.25);
-    const tubeGeo = new THREE.TubeGeometry(curve, 28, tubeR, 12, false);
-    chromeParts.push(tubeGeo);
+  // Subtle recessed underside shadow fascia bridging outer apron to plinth
+  const chamferGeo = new RoundedBoxGeometry(pLenX + 0.05, 0.022, pLenZ + 0.05, 2, 0.004);
+  ctx.uv(chamferGeo, { grain: 'x', scale: 1.0 });
+  chamferGeo.translate(pMidX, apronBotY - 0.004, pMidZ);
+  plinthParts.push(chamferGeo);
 
-    const cap = new THREE.SphereGeometry(tubeR, 10, 8);
-    cap.translate(c.x, frameTopY - 0.006, zOut + -dir * 0.008);
-    chromeParts.push(cap);
-
-    const pad = new THREE.CylinderGeometry(0.014, 0.015, 0.005, 10);
-    pad.translate(c.x, 0.0025, (zOut + zIn) * 0.5);
-    padParts.push(pad);
-  }
-
-  const chromeGeo = safeMerge(chromeParts);
-  for (const g of chromeParts) g.dispose();
-  const legsMesh = new THREE.Mesh(chromeGeo, ctx.mat('metal_chrome'));
-  legsMesh.name = 'bed_chrome_legs';
-  group.add(legsMesh);
-
-  const padsGeo = safeMerge(padParts);
-  for (const g of padParts) g.dispose();
-  const padsMesh = new THREE.Mesh(padsGeo, ctx.mat('metal_black'));
-  padsMesh.name = 'bed_leg_pads';
-  group.add(padsMesh);
+  const mergedPlinthGeo = safeMerge(plinthParts);
+  for (const g of plinthParts) g.dispose();
+  const plinthMesh = new THREE.Mesh(mergedPlinthGeo, ctx.mat('wood_teak_brown'));
+  plinthMesh.name = 'bed_floating_plinth';
+  group.add(plinthMesh);
 
   // --- 3. Rounded Plush Mattress with Striped Fitted Sheet ---
   const mLen = mattress.length;
@@ -226,68 +236,7 @@ export function buildBed(ctx, cfg) {
     group.add(mesh);
   });
 
-  // --- 8. Under-Bed Flat Storage Boxes (y 0.005..0.175, inset 6cm from bed edge) ---
-  const boxes = cfg.underBedBoxes || [];
-  if (boxes.length) {
-    const inset = 0.06;
-    const boxBodyParts = [];
-    const boxHandleParts = [];
-    const boxLidParts = [];
-
-    boxes.forEach((b, idx) => {
-      const bx0 = Math.max(b.minX, minX + inset);
-      const bx1 = Math.min(b.maxX, maxX - inset);
-      const bz0 = Math.max(b.minZ, minZ + inset);
-      const bz1 = Math.min(b.maxZ, maxZ - inset);
-      const bw = bx1 - bx0;
-      const bd = bz1 - bz0;
-      const bh = b.height;
-      const bcx = (bx0 + bx1) * 0.5;
-      const bcz = (bz0 + bz1) * 0.5;
-      const baseY = 0.005;
-      const bodyH = bh - 0.018;
-
-      // Body (rounded box, slightly tapered look via small radius)
-      const body = new RoundedBoxGeometry(bw, bodyH, bd, 3, 0.012);
-      ctx.uv(body, { grain: 'x', scale: 1.4, offset: [idx * 0.3, 0] });
-      body.translate(bcx, baseY + bodyH * 0.5, bcz);
-      boxBodyParts.push(body);
-
-      // Lid (slightly overhanging, thin)
-      const lid = new RoundedBoxGeometry(bw + 0.012, 0.018, bd + 0.012, 2, 0.006);
-      ctx.uv(lid, { grain: 'x', scale: 1.4, offset: [idx * 0.3 + 0.1, 0.1] });
-      lid.translate(bcx, baseY + bodyH + 0.009, bcz);
-      boxLidParts.push(lid);
-
-      // Two woven fabric pull handles on the south-facing long side
-      const handleY = baseY + bodyH * 0.62;
-      const handleZ = bz1 + 0.004;
-      for (const sx of [-1, 1]) {
-        const hx = bcx + sx * bw * 0.26;
-        const strap = new RoundedBoxGeometry(0.055, 0.022, 0.010, 2, 0.004);
-        strap.translate(hx, handleY, handleZ);
-        boxHandleParts.push(strap);
-      }
-    });
-
-    const bodyGeo = safeMerge(boxBodyParts);
-    for (const g of boxBodyParts) g.dispose();
-    const bodyMesh = new THREE.Mesh(bodyGeo, ctx.mat(boxes[0].mat || 'rattan_weave'));
-    bodyMesh.name = 'bed_underbox_bodies';
-    group.add(bodyMesh);
-
-    const lidGeo = safeMerge(boxLidParts);
-    for (const g of boxLidParts) g.dispose();
-    const lidMesh = new THREE.Mesh(lidGeo, ctx.mat(boxes[0].mat || 'rattan_weave'));
-    lidMesh.name = 'bed_underbox_lids';
-    group.add(lidMesh);
-
-    const handleGeo = safeMerge(boxHandleParts);
-    for (const g of boxHandleParts) g.dispose();
-    const handleMesh = new THREE.Mesh(handleGeo, ctx.mat('fabric_linen_oat'));
-    handleMesh.name = 'bed_underbox_handles';
-    group.add(handleMesh);
-  }
+  // --- 8. Enclosed Floating High-Box Storage (no loose under-bed boxes needed) ---
 
   // Register collider & 3D label
   ctx.addCollider({

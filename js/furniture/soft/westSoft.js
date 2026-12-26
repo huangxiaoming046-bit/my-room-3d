@@ -164,7 +164,7 @@ export function buildWestSoft(ctx, chestLampCfg, westCfg) {
 
   // Retro speaker
   const spkG = new THREE.Group();
-  spkG.position.set(0.19, 0.80, 2.00);
+  spkG.position.set(0.20, 0.80, 1.72);
   const walnut = mat('wood_golden_teak', new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.6 }));
   const spkBody = box(0.14, 0.11, 0.19, 0.008, walnut);
   spkBody.position.y = 0.055; spkBody.castShadow = true; spkG.add(spkBody);
@@ -176,7 +176,7 @@ export function buildWestSoft(ctx, chestLampCfg, westCfg) {
   // Amber mug (on 2 flat books)
   const mugMat = mat('ceramic_amber', new THREE.MeshStandardMaterial({ color: 0xb5762f, roughness: 0.35 }));
   const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.028, 0.075, 18), mugMat);
-  const cupP = cfg.chestCup || { x: 0.21, y: 0.86, z: 2.24 };
+  const cupP = cfg.chestCup || { x: 0.20, y: 0.86, z: 1.96 };
   mug.position.set(cupP.x, cupP.y + 0.0375, cupP.z); mug.castShadow = true; add(mug);
 
   // Leaning photo frame

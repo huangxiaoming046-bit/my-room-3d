@@ -128,10 +128,10 @@ export function buildVintageChest(ctx, cfg, bookCollector) {
     });
   }
 
-  // 顶面 2 本平放画册
+  // 顶面 2 本平放画册（随矮柜 minZ 动态对齐）
   if (bookCollector) {
     bookCollector.addHorizontalStack({
-      x: 0.21, yBottom: height, z: 2.05, count: 2,
+      x: (minX + maxX) / 2, yBottom: height, z: minZ + 0.66, count: 2,
       baseLength: 0.15, baseDepth: 0.21, yaw: 0.05, rng,
       exactTotalHeight: 0.060,
     });
@@ -218,9 +218,10 @@ export function buildLadderShelf(ctx, cfg, bookCollector) {
   }
   group.add(ledGroup);
 
+  const dz = minZ - 2.30;
   if (typeof ctx.addAnchor === 'function') {
-    ctx.addAnchor('shelfLight', new THREE.Vector3(0.24, 1.38, 2.98));
-    ctx.addAnchor('figureLight', new THREE.Vector3(0.24, 1.18, 2.79));
+    ctx.addAnchor('shelfLight', new THREE.Vector3(0.24, 1.38, centerZ));
+    ctx.addAnchor('figureLight', new THREE.Vector3(0.24, 1.18, centerZ));
   }
 
   // --- 中层双格玻璃门手办龛 ---
@@ -396,7 +397,7 @@ export function buildLadderShelf(ctx, cfg, bookCollector) {
 
   // --- 底层 (y=0.08)：藤编筐 + 黑胶唱片 ---
   const Y0 = shelfYs[0];
-  for (const bz of [2.48, 2.78]) {
+  for (const bz of [2.48 + dz, 2.78 + dz]) {
     batch.addBox('rattan_weave', 0.26, 0.20, 0.26, {
       pos: [centerX, Y0 + 0.10, bz], radius: 0.014,
     });
@@ -407,7 +408,7 @@ export function buildLadderShelf(ctx, cfg, bookCollector) {
   const lpMats = ['paper_kraft', 'fabric_indigo', 'wood_honey', 'fabric_olive', 'wood_teak_brown'];
   for (let i = 0; i < lpMats.length; i++) {
     const tilt = 0.14 + i * 0.018;
-    const zBase = 3.02 + i * 0.014;
+    const zBase = 3.02 + dz + i * 0.014;
     batch.addBox(lpMats[i], 0.28, 0.28, 0.006, {
       pos: [centerX, Y0 + 0.142 * Math.cos(tilt), zBase],
       rot: [tilt, 0, 0], radius: 0.0015,
@@ -419,14 +420,14 @@ export function buildLadderShelf(ctx, cfg, bookCollector) {
   if (bookCollector) {
     bookCollector.addWestShelfRow({
       xBack: 0.05, xFront: 0.33, yBottom: Y1,
-      zStart: 2.34, zEnd: 2.86,
+      zStart: 2.34 + dz, zEnd: 2.86 + dz,
       minHeight: 0.17, maxHeight: 0.25, rng,
       allowStack: false, allowLean: false, maxCount: 22,
     });
   }
   {
     const gx = centerX;
-    const gz = 3.02;
+    const gz = 3.02 + dz;
     const gy = Y1 + 0.020;
     batch.addBox('plastic_white', 0.10, 0.030, 0.16, { pos: [gx, gy, gz], radius: 0.012 });
     batch.addBox('metal_black', 0.06, 0.012, 0.10, { pos: [gx, gy + 0.018, gz], radius: 0.005 });
@@ -441,8 +442,8 @@ export function buildLadderShelf(ctx, cfg, bookCollector) {
   // --- 四层 (y=1.24)：一对小芥子 + 叠放画册 ---
   const Y3 = shelfYs[3];
   const kokeshiList = [
-    { z: 2.62, h: 0.105, rTop: 0.018, rBot: 0.015, headR: 0.025, bandMat: 'ceramic_amber' },
-    { z: 2.70, h: 0.080, rTop: 0.015, rBot: 0.013, headR: 0.021, bandMat: 'fabric_indigo' },
+    { z: 2.62 + dz, h: 0.105, rTop: 0.018, rBot: 0.015, headR: 0.025, bandMat: 'ceramic_amber' },
+    { z: 2.70 + dz, h: 0.080, rTop: 0.015, rBot: 0.013, headR: 0.021, bandMat: 'fabric_indigo' },
   ];
   for (const k of kokeshiList) {
     const kx = centerX;
@@ -458,13 +459,13 @@ export function buildLadderShelf(ctx, cfg, bookCollector) {
   }
   if (bookCollector) {
     bookCollector.addHorizontalStack({
-      x: centerX, yBottom: Y3, z: 2.86, count: 2,
+      x: centerX, yBottom: Y3, z: 2.86 + dz, count: 2,
       baseLength: 0.19, baseDepth: 0.15, yaw: 0.06, rng,
     });
   }
-  // 浅陶碗（z=3.06）
+  // 浅陶碗
   batch.addCylinder('ceramic_white', 0.070, 0.045, 0.055, 20, {
-    pos: [centerX, Y3 + 0.0275, 3.06],
+    pos: [centerX, Y3 + 0.0275, 3.06 + dz],
   });
 
   // --- 五层 (y=1.66)：少量画册 + 小摆件 ---
@@ -472,16 +473,16 @@ export function buildLadderShelf(ctx, cfg, bookCollector) {
   if (bookCollector) {
     bookCollector.addWestShelfRow({
       xBack: 0.05, xFront: 0.33, yBottom: Y4,
-      zStart: 2.36, zEnd: 2.72,
+      zStart: 2.36 + dz, zEnd: 2.72 + dz,
       minHeight: 0.16, maxHeight: 0.22, rng,
       allowStack: false, allowLean: false, maxCount: 10,
     });
   }
   batch.addCylinder('ceramic_amber', 0.030, 0.038, 0.090, 16, {
-    pos: [centerX, Y4 + 0.045, 2.94],
+    pos: [centerX, Y4 + 0.045, 2.94 + dz],
   });
   batch.addSphere('ceramic_white', 0.032, 14, 12, {
-    pos: [centerX, Y4 + 0.032, 3.10],
+    pos: [centerX, Y4 + 0.032, 3.10 + dz],
   });
 
   batch.commit(group, 'ladderShelf');

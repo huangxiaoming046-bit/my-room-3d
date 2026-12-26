@@ -5,24 +5,24 @@
 export const SOFT = {
   bed: {
     id: 'bed',
-    label: '床 1.35×2.0',
+    label: '悬浮高箱床 1.35×2.0',
     cameraId: 'bedTv',
     colorKey: 'fabric_olive',
-    // V3 hard constraint: x 0.72->2.75 (2.03m), z 0.02->1.37 (1.35m) high-leg slatted bed
+    // V3.4: x 0.72->2.75 (2.03m), z 0.02->1.37 (1.35m) floating solid-wood high-box bed
     minX: 0.72,
     maxX: 2.75,
     minZ: 0.02,
     maxZ: 1.37,
     width: 2.03,
     depth: 1.35,
-    frameBottomY: 0.20,
-    frameTopY: 0.31,
+    frameBottomY: 0.105,
+    frameTopY: 0.28,
     mattress: {
       minX: 0.74,
-      maxX: 2.72,
+      maxX: 2.70,
       minZ: 0.04,
       maxZ: 1.35,
-      length: 1.98,
+      length: 1.96,
       width: 1.31,
       height: 0.22,
       bottomY: 0.26,
@@ -44,11 +44,8 @@ export const SOFT = {
       { x: 1.28, z: 0.22, w: 0.43, d: 0.41, h: 0.175, mat: 'fabric_navy', rotY: 0.22, tiltX: -0.42 },
       { x: 1.56, z: 0.35, w: 0.38, d: 0.35, h: 0.160, mat: 'fabric_honey', rotY: -0.34, tiltX: -0.52 },
     ],
-    // V3: under-bed storage boxes (y 0..0.19 clear zone)
-    underBedBoxes: [
-      { minX: 1.02, maxX: 1.62, minZ: 0.16, maxZ: 0.62, height: 0.17, mat: 'rattan_weave' },
-      { minX: 1.72, maxX: 2.32, minZ: 0.16, maxZ: 0.62, height: 0.17, mat: 'fabric_linen_oat' },
-    ],
+    // V3.4: enclosed floating high-box storage bed replaces loose under-bed boxes
+    underBedBoxes: [],
   },
 
   // V2 §5.1 & §5.2: Flush wall mount (default z=-0.028) or inset bay mount (z=-0.66),
@@ -140,13 +137,13 @@ export const SOFT = {
     anchorY: 0.66,
   },
 
-  // V3.3: Vintage chest table lamp (brass stem + pleated oatmeal fabric shade)
-  // Chest top y=0.80, x 0.02..0.36, z 1.62..2.42
+  // V3.4: Vintage chest table lamp (brass stem + pleated oatmeal fabric shade)
+  // Chest top y=0.80, x 0.02..0.38, z 1.30..2.14
   chestLamp: {
     id: 'chestLamp',
     label: '斗柜台灯',
-    x: 0.19,
-    z: 1.78,
+    x: 0.20,
+    z: 1.46,
     baseY: 0.80,
     totalHeight: 0.42,
     shadeBottomY: 0.98,
@@ -290,38 +287,38 @@ export const SOFT = {
       maxY: 1.68,
       depth: 0.022,
     },
-    // V3.3: chest top items (chest top y=0.80, x 0.02..0.36, z 1.62..2.42)
-    chestCup: { x: 0.20, y: 0.86, z: 2.24 }, // sits atop 2 flat books (h=0.06 on y=0.80)
-    chestFrame: { x: 0.05, y: 0.80, z: 2.34, width: 0.12, height: 0.16 },
+    // V3.4: chest top items (chest top y=0.80, x 0.02..0.38, z 1.30..2.14)
+    chestCup: { x: 0.20, y: 0.86, z: 1.96 }, // sits atop 2 flat books (h=0.06 on y=0.80)
+    chestFrame: { x: 0.05, y: 0.80, z: 2.06, width: 0.12, height: 0.16 },
     wallArtA: {
       wallX: 0.0,
       depth: 0.022,
       minY: 1.16,
       maxY: 1.56,
-      minZ: 2.00,
-      maxZ: 2.32,
+      minZ: 1.72,
+      maxZ: 2.04,
     },
     wallArtB: {
       wallX: 0.0,
       depth: 0.018,
       minY: 1.44,
       maxY: 1.68,
-      minZ: 1.74,
-      maxZ: 1.94,
+      minZ: 1.46,
+      maxZ: 1.66,
     },
-    // V3.3: ladder shelf 4th tier (y=1.24, z 2.50..3.46) trailing pothos
+    // V3.4: ladder shelf 4th tier (y=1.24, z 2.22..3.20) trailing pothos
     shelfPothos: {
-      x: 0.19,
+      x: 0.20,
       y: 1.24,
-      z: 2.62,
+      z: 2.34,
       potRadius: 0.052,
       potHeight: 0.072,
     },
-    // V3.3: ladder shelf 2nd tier (y=0.44, z 2.50..3.46) small succulent
+    // V3.4: ladder shelf 2nd tier (y=0.44, z 2.22..3.20) small succulent
     shelfSucculent: {
-      x: 0.18,
+      x: 0.19,
       y: 0.44,
-      z: 2.54,
+      z: 2.26,
       potRadius: 0.042,
       potHeight: 0.056,
     },
