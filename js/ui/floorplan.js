@@ -206,9 +206,7 @@ export function createFloorplan(ctx, { uiRoot, onSelectFurniture } = {}) {
     parts.push(rect(nightstand.minX, nightstand.minZ, nightstand.maxX, nightstand.maxZ, `fill="${C.wood}" stroke="${C.woodDark}" stroke-width="${px(1)}" rx="${px(2)}"`));
     parts.push(label((nightstand.minX + nightstand.maxX) / 2, (nightstand.minZ + nightstand.maxZ) / 2, '床头柜', { fs: 9, color: C.ink }));
 
-    // 藤编脏衣篓
-    parts.push(circle(2.55, 1.96, 0.14, `fill="${C.woodLight}" stroke="${C.woodDark}" stroke-width="${px(0.8)}"`));
-    parts.push(label(2.55, 1.96, '篓', { fs: 8, color: C.sub }));
+    // V3.2 已移除脏衣篓，门北侧清爽留白
 
     // 床尾西墙：竖版海报（无电视柜）
     parts.push(rect(0.02, poster.minZ, 0.06, poster.maxZ, `fill="${C.woodDark}" stroke="${C.woodDark}" stroke-width="${px(0.6)}"`));
@@ -240,34 +238,35 @@ export function createFloorplan(ctx, { uiRoot, onSelectFurniture } = {}) {
 
     // 东墙衣柜（分体）
     parts.push(rect(wardrobe.minX, wardrobe.minZ, wardrobe.maxX, wardrobe.maxZ, `fill="${C.paper}" stroke="${C.woodDark}" stroke-width="${px(1.1)}" rx="${px(2)}"`));
-    parts.push(line(wardrobe.minX, 3.62, wardrobe.maxX, 3.62, `stroke="${C.woodDark}" stroke-width="${px(0.9)}"`));
-    parts.push(label((wardrobe.minX + wardrobe.maxX) / 2, 3.32, '次净衣/藏车', { fs: 8, color: C.ink, rot: 90 }));
-    parts.push(label((wardrobe.minX + wardrobe.maxX) / 2, 3.98, '和洋衣柜', { fs: 8, color: C.ink, rot: 90 }));
-    if (state.gamingMode !== 'gaming') {
-      parts.push(rect(2.19, 3.05, 2.71, 3.59, `fill="none" stroke="${C.accent}" stroke-width="${px(0.8)}" stroke-dasharray="${px(3)} ${px(2)}"`));
-    }
+    parts.push(line(wardrobe.minX, 3.435, wardrobe.maxX, 3.435, `stroke="${C.woodDark}" stroke-width="${px(0.9)}"`));
+    parts.push(label((wardrobe.minX + wardrobe.maxX) / 2, 3.235, '次净衣 400', { fs: 7.5, color: C.ink, rot: 90 }));
+    parts.push(label((wardrobe.minX + wardrobe.maxX) / 2, 3.89, '和洋衣柜 910', { fs: 8, color: C.ink, rot: 90 }));
+    // V3.2 东墙衣柜不再藏推车，完整解放给 40cm 次净衣 + 91cm 和洋衣柜
 
     // 吊灯
     parts.push(circle(1.25, 2.65, 0.16, `fill="none" stroke="${C.brass}" stroke-width="${px(1)}" stroke-dasharray="${px(3)} ${px(2)}"`));
     parts.push(label(1.25, 2.65, '藤编吊灯', { fs: 8, color: C.sub }));
 
     // 懒人沙发（文字保持正向不倒置）
-    const bb = state.gamingMode === 'gaming' ? beanbag.gaming : beanbag.hidden;
-    const bbRot = state.gamingMode === 'gaming' ? -2.45 : -0.72;
+    const bb = (state.gamingMode === 'sofa' || state.gamingMode === 'gaming') ? beanbag.gaming : beanbag.hidden;
+    const bbRot = (state.gamingMode === 'sofa' || state.gamingMode === 'gaming') ? -2.45 : -0.72;
     parts.push(`<g transform="translate(${u(bb.x)} ${u(bb.z)}) rotate(${(bbRot * 180 / Math.PI).toFixed(1)})">
       <rect x="${-u(0.38)}" y="${-u(0.41)}" width="${u(0.76)}" height="${u(0.82)}" rx="${u(0.18)}" fill="${C.fabricNavy}" stroke="${C.ink}" stroke-width="${px(0.9)}"/>
     </g>`);
     parts.push(label(bb.x, bb.z, '懒人沙发', { fs: 9, color: C.paper, weight: 600 }));
 
-    // 游戏模式：拉出的 27" 推车
-    if (state.gamingMode === 'gaming') {
-      const g = cart.gaming || { x: 0.86, z: 1.76 };
-      parts.push(`<g transform="translate(${u(g.x)} ${u(g.z)}) rotate(${(0.92 * 180 / Math.PI).toFixed(1)})">
-        <rect x="${-u(0.26)}" y="${-u(0.18)}" width="${u(0.52)}" height="${u(0.36)}" rx="${px(2)}" fill="${C.wood}" stroke="${C.woodDark}" stroke-width="${px(1)}"/>
-        <rect x="${-u(0.305)}" y="${-u(0.02)}" width="${u(0.61)}" height="${u(0.04)}" fill="${C.metal}" stroke="${C.ink}" stroke-width="${px(0.6)}"/>
-      </g>`);
-      parts.push(label(g.x, g.z + 0.02, '27"推车', { fs: 8, color: C.ink, weight: 600 }));
-    }
+    // V3.2 包豪斯镀铬移动边几（三态：靠窗边几 / 贴床追剧 / 沙发开玩）
+    const cartPosMap = {
+      window: { x: 0.27, z: 0.66, rot: 90 },
+      bed: { x: 1.24, z: 1.46, rot: 180 },
+      sofa: { x: 0.88, z: 1.78, rot: 52 },
+    };
+    const cp = cartPosMap[state.gamingMode] || cartPosMap.window;
+    parts.push(`<g transform="translate(${u(cp.x)} ${u(cp.z)}) rotate(${cp.rot})">
+      <rect x="${-u(0.325)}" y="${-u(0.21)}" width="${u(0.65)}" height="${u(0.42)}" rx="${px(3)}" fill="${C.wood}" stroke="${C.woodDark}" stroke-width="${px(1)}"/>
+      <rect x="${-u(0.30)}" y="${-u(0.16)}" width="${u(0.60)}" height="${u(0.035)}" fill="${C.metal}" stroke="${C.ink}" stroke-width="${px(0.6)}"/>
+    </g>`);
+    parts.push(label(cp.x, cp.z + 0.04, '移动边几', { fs: 7.5, color: C.ink, weight: 600 }));
 
     // 尺寸链
     parts.push(dimH(0, W, -0.96, 0, '2770'));
@@ -280,7 +279,7 @@ export function createFloorplan(ctx, { uiRoot, onSelectFurniture } = {}) {
 
     // 标题（位于飘窗上方干净留白区）
     const mountTxt = state.blindMount === 'inset' ? '百叶内嵌' : '百叶齐平';
-    const modeTxt = state.gamingMode === 'gaming' ? ' · 游戏模式' : '';
+    const modeTxt = state.gamingMode === 'bed' ? ' · 贴床追剧' : (state.gamingMode === 'sofa' ? ' · 沙发开玩' : '');
     parts.push(label(W / 2, -1.26, '平面布置图', { fs: 14, color: C.ink, weight: 700 }));
     parts.push(label(W / 2, -1.11, `净尺寸 2770×4350 · 方案${state.wallScheme} · ${mountTxt}${modeTxt}`, { fs: 9, color: C.sub }));
 

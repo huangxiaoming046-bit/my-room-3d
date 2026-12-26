@@ -177,10 +177,10 @@ export const caseworkConfig = {
     minZ: 3.035,
     maxZ: 4.345,
     height: 1.80,
-    splitZ: 3.62,
+    splitZ: 3.435,
     coatBay: {
       minZ: 3.035,
-      maxZ: 3.62,
+      maxZ: 3.435,
       rodY: 1.64,
       dockTopY: 1.10,
       coatBottomMinY: 1.14,
@@ -190,7 +190,7 @@ export const caseworkConfig = {
       curtainClosedZ: 3.035,
     },
     closedBay: {
-      minZ: 3.62,
+      minZ: 3.435,
       maxZ: 4.345,
       plinthHeight: 0.06,
       midRailBottomY: 0.54,

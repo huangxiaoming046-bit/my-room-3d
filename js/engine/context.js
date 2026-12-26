@@ -115,7 +115,7 @@ export function createContext({ renderer, scene, camera, canvas, quality, isMobi
     blindDrop: 1,
     blindTilt: 35,
     doorAngle: 35,
-    gamingMode: 'hidden',
+    gamingMode: 'window',
     lightIntensity: 1.0,
     lamps: {
       pendant: false,
@@ -283,8 +283,12 @@ export function createContext({ renderer, scene, camera, canvas, quality, isMobi
           ctx.state.doorAngle = clamped;
           data = clamped;
         }
-      } else if (evt === 'gamingMode' && (data === 'hidden' || data === 'gaming')) {
-        ctx.state.gamingMode = data;
+      } else if (evt === 'gamingMode') {
+        const norm = data === 'hidden' ? 'window' : (data === 'gaming' ? 'sofa' : data);
+        if (norm === 'window' || norm === 'bed' || norm === 'sofa') {
+          ctx.state.gamingMode = norm;
+          data = norm;
+        }
       } else if (evt === 'lampToggle' && data && typeof data.id === 'string') {
         if (data.id in ctx.state.lamps) {
           ctx.state.lamps[data.id] = Boolean(data.on);

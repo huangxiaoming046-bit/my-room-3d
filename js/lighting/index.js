@@ -541,7 +541,7 @@ export function createLighting(ctx) {
     // Recapture environment bounce once the animation has settled.
     unsubs.push(
       ctx.on('gamingMode', () => {
-        env.scheduleCapture(950, true);
+        env.scheduleCapture(0.95, true);
       })
     );
   }

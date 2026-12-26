@@ -1,465 +1,357 @@
-// V3 可移动 27 寸带轮实木游戏支架推车（原 tvUnit 键保留兼容）
-// 本地坐标原点 = 轮底中心；屏幕正面朝局部 +z
-// 监听 'gamingMode'，0.9s smoothstep 动画在「东墙推车暗格」与「房中游戏位」之间滑动
+import * as THREE from 'three';
+import { GeometryBatcher } from './helpers.js';
 
-import { GeometryBatcher, cloneEmissiveMat, createRNG } from './helpers.js';
-
-// 512×300 日系黄昏冒险游戏主界面 Canvas 贴图
-function makeGamingScreenTexture(THREE) {
-  const W = 512;
-  const H = 300;
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
-  const g = canvas.getContext('2d');
-
-  // 暮色天空渐变（深靛蓝 -> 暖橙）
-  const sky = g.createLinearGradient(0, 0, 0, H * 0.72);
-  sky.addColorStop(0.0, '#1b2340');
-  sky.addColorStop(0.42, '#3a3f6b');
-  sky.addColorStop(0.72, '#b06a4a');
-  sky.addColorStop(1.0, '#f0a35e');
+function makeScreenTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 300;
+  const g = c.getContext('2d');
+  const sky = g.createLinearGradient(0, 0, 0, 300);
+  sky.addColorStop(0, '#2b1d3a');
+  sky.addColorStop(0.45, '#7a3b52');
+  sky.addColorStop(0.7, '#e08a5a');
+  sky.addColorStop(1, '#f6c98a');
   g.fillStyle = sky;
-  g.fillRect(0, 0, W, H);
+  g.fillRect(0, 0, 512, 300);
 
-  // 落日
-  const sunX = W * 0.68;
-  const sunY = H * 0.60;
-  const sunGrad = g.createRadialGradient(sunX, sunY, 4, sunX, sunY, 78);
-  sunGrad.addColorStop(0, 'rgba(255,236,190,0.98)');
-  sunGrad.addColorStop(0.35, 'rgba(255,196,120,0.72)');
-  sunGrad.addColorStop(1, 'rgba(255,150,80,0)');
-  g.fillStyle = sunGrad;
+  g.fillStyle = '#ffd9a0';
   g.beginPath();
-  g.arc(sunX, sunY, 78, 0, Math.PI * 2);
+  g.arc(360, 145, 32, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = 'rgba(255,220,170,0.22)';
+  g.beginPath();
+  g.arc(360, 145, 68, 0, Math.PI * 2);
   g.fill();
 
-  // 远山剪影
-  g.fillStyle = 'rgba(28,32,58,0.92)';
+  g.fillStyle = '#241a2b';
   g.beginPath();
-  g.moveTo(0, H * 0.74);
-  g.lineTo(W * 0.16, H * 0.60);
-  g.lineTo(W * 0.30, H * 0.70);
-  g.lineTo(W * 0.46, H * 0.56);
-  g.lineTo(W * 0.62, H * 0.70);
-  g.lineTo(W * 0.80, H * 0.62);
-  g.lineTo(W, H * 0.74);
-  g.lineTo(W, H);
-  g.lineTo(0, H);
+  g.moveTo(0, 300);
+  g.lineTo(0, 210);
+  g.lineTo(90, 170);
+  g.lineTo(170, 205);
+  g.lineTo(250, 160);
+  g.lineTo(340, 200);
+  g.lineTo(430, 165);
+  g.lineTo(512, 205);
+  g.lineTo(512, 300);
   g.closePath();
   g.fill();
 
-  // 近景地面
-  const ground = g.createLinearGradient(0, H * 0.74, 0, H);
-  ground.addColorStop(0, '#20263f');
-  ground.addColorStop(1, '#12162a');
-  g.fillStyle = ground;
-  g.fillRect(0, H * 0.74, W, H * 0.26);
+  g.fillStyle = '#3a2a3f';
+  g.fillRect(0, 248, 512, 52);
+  g.fillStyle = '#f2e2c4';
+  g.fillRect(60, 198, 120, 68);
+  g.fillStyle = '#c9a06a';
+  g.fillRect(60, 198, 120, 12);
+  g.fillStyle = '#ffcf7a';
+  g.fillRect(80, 220, 34, 30);
+  g.fillRect(128, 220, 34, 30);
 
-  // 星点
-  g.fillStyle = 'rgba(255,255,255,0.75)';
-  for (let i = 0; i < 46; i++) {
-    const sx = (i * 97.13) % W;
-    const sy = ((i * 53.7) % (H * 0.42));
-    const r = (i % 3 === 0) ? 1.5 : 0.9;
-    g.beginPath();
-    g.arc(sx, sy, r, 0, Math.PI * 2);
-    g.fill();
+  g.fillStyle = '#2a2030';
+  g.fillRect(300, 188, 150, 78);
+  g.fillStyle = '#4a3a52';
+  g.fillRect(300, 188, 150, 14);
+  g.fillStyle = '#ffb45e';
+  g.fillRect(320, 212, 40, 34);
+  g.fillRect(378, 212, 40, 34);
+
+  g.fillStyle = '#1b1420';
+  g.fillRect(0, 266, 512, 34);
+  g.fillStyle = 'rgba(255,255,255,0.8)';
+  for (let i = 0; i < 36; i++) {
+    g.fillRect((i * 97) % 512, (i * 53) % 120, 2, 2);
   }
+  g.fillStyle = 'rgba(255,240,210,0.92)';
+  g.font = 'bold 18px sans-serif';
+  g.fillText('21:47  ·  COZY EVENING', 22, 36);
 
-  // 顶部 HUD 条
-  g.fillStyle = 'rgba(12,16,30,0.55)';
-  g.fillRect(0, 0, W, 34);
-  g.fillStyle = '#f4e6c8';
-  g.font = 'bold 17px "Hiragino Sans", "Noto Sans JP", sans-serif';
-  g.textBaseline = 'middle';
-  g.fillText('黄昏の旅人  —  Chapter 03', 16, 18);
-
-  // 右上角小图标（心/金币）
-  g.fillStyle = '#f0a35e';
-  g.beginPath();
-  g.arc(W - 96, 17, 6, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = '#f4e6c8';
-  g.font = 'bold 15px sans-serif';
-  g.fillText('× 12', W - 84, 18);
-
-  // 底部对话框
-  g.fillStyle = 'rgba(10,14,26,0.72)';
-  g.fillRect(24, H - 92, W - 48, 68);
-  g.strokeStyle = 'rgba(240,163,94,0.85)';
-  g.lineWidth = 2;
-  g.strokeRect(24, H - 92, W - 48, 68);
-  g.fillStyle = '#f4e6c8';
-  g.font = '15px "Hiragino Sans", "Noto Sans JP", sans-serif';
-  g.fillText('「海边的电车，今天也准时到站了。」', 40, H - 68);
-  g.fillStyle = 'rgba(240,163,94,0.9)';
-  g.font = '13px sans-serif';
-  g.fillText('▶ 按 A 继续', 40, H - 42);
-
-  // 左下角小地图
-  g.fillStyle = 'rgba(10,14,26,0.6)';
-  g.fillRect(24, 46, 96, 66);
-  g.strokeStyle = 'rgba(244,230,200,0.5)';
-  g.lineWidth = 1.5;
-  g.strokeRect(24, 46, 96, 66);
-  g.fillStyle = 'rgba(240,163,94,0.9)';
-  g.fillRect(40, 62, 12, 12);
-  g.fillStyle = 'rgba(244,230,200,0.75)';
-  g.fillRect(66, 78, 10, 10);
-  g.fillRect(88, 58, 8, 8);
-
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
-  tex.needsUpdate = true;
   return tex;
 }
 
-export function buildTvUnit(ctx, cfg, bookCollector) {
-  const THREE = ctx.THREE;
+/**
+ * V3.2 Bauhaus Chrome-Tube + Walnut C-Shaped Mobile Side Table with 27" Monitor & Lightbar
+ * Three animated states: 'window' (default), 'bed', 'sofa'
+ */
+export function buildTvUnit(ctx) {
   const group = new THREE.Group();
   group.name = 'gaming_rolling_cart';
   group.userData.skipMerge = true;
 
   const batch = new GeometryBatcher(ctx);
-  const rng = createRNG(10501);
 
-  const cartCfg = cfg.tvUnit || {};
-  const dock = cartCfg.dock || { x: 2.45, z: 3.32, rotY: -Math.PI / 2 };
-  const gaming = cartCfg.gaming || { x: 0.86, z: 1.76, rotY: 0.58 };
-  const screenSize = cartCfg.screenSize || { width: 0.61, height: 0.36, depth: 0.024 };
-  const wheelH = cartCfg.wheelHeight ?? 0.055;
-  const cabinetTopY = cartCfg.cabinetTopY ?? 0.44;
-  const dockTopY = cartCfg.dockTopY ?? 1.06;
-  const gamingScreenCenterY = cartCfg.gamingScreenCenterY ?? 0.98;
-
-  // 推车本地尺寸
-  const cabW = 0.52;   // 沿局部 X
-  const cabD = 0.36;   // 沿局部 Z
-  const cabH = cabinetTopY - wheelH; // 0.385
-  const cabCenterY = wheelH + cabH / 2;
-
-  // --- 1. 4 颗哑光黑静音 PU 万向轮（y 0..0.055） ---
-  const wheelPositions = [
-    [-0.21, -0.13],
-    [0.21, -0.13],
-    [-0.21, 0.13],
-    [0.21, 0.13],
+  // 1. Four discreet matte-black mini casters (y = 0..0.044)
+  const casterPos = [
+    [-0.295, -0.16],
+    [0.295, -0.16],
+    [-0.295, 0.15],
+    [0.295, 0.15],
   ];
-  for (const [wx, wz] of wheelPositions) {
-    // 轮子本体（横置圆柱，轴沿 X）
-    batch.addCylinder('metal_black', 0.026, 0.026, 0.022, 16, {
-      pos: [wx, 0.026, wz],
+  for (const [cx, cz] of casterPos) {
+    batch.addCylinder('metal_black', 0.020, 0.020, 0.016, 14, {
+      pos: [cx, 0.020, cz],
       rot: [0, 0, Math.PI / 2],
     });
-    // 轮叉支架
-    batch.addBox('metal_black', 0.030, 0.020, 0.030, {
-      pos: [wx, 0.048, wz],
-      radius: 0.003,
-    });
-    // 顶部安装盘
-    batch.addCylinder('metal_black', 0.020, 0.020, 0.008, 14, {
-      pos: [wx, wheelH - 0.004, wz],
+    batch.addCylinder('metal_black', 0.006, 0.006, 0.022, 8, {
+      pos: [cx, 0.036, cz],
     });
   }
 
-  // --- 2. 下部温润胡桃木矮柜箱（开放双层格） ---
-  const boardT = 0.018;
-  // 顶板
-  batch.addBox('wood_golden_teak', cabW, boardT, cabD, {
-    pos: [0, cabinetTopY - boardT / 2, 0],
-    grain: 'x',
-    radius: 0.005,
-  });
-  // 底板
-  batch.addBox('wood_golden_teak', cabW - 0.006, boardT, cabD - 0.006, {
-    pos: [0, wheelH + boardT / 2, 0],
-    grain: 'x',
-    radius: 0.004,
-  });
-  // 左右侧板
-  for (const sx of [-1, 1]) {
-    batch.addBox('wood_golden_teak', boardT, cabH - boardT * 2, cabD, {
-      pos: [sx * (cabW / 2 - boardT / 2), cabCenterY, 0],
-      grain: 'y',
-      radius: 0.004,
-    });
+  // 2. Continuous bent chrome tubular steel C-frame (slides under 20cm high-leg bed!)
+  const tubeR = 0.010;
+  for (const sx of [-0.295, 0.295]) {
+    const pts = [
+      [sx, 0.052, 0.16],
+      [sx, 0.052, -0.12],
+      [sx, 0.058, -0.17],
+      [sx, 0.14, -0.175],
+      [sx, 0.58, -0.175],
+      [sx, 0.655, -0.17],
+      [sx, 0.664, -0.10],
+      [sx, 0.664, 0.16],
+    ];
+    batch.addTube('metal_chrome', pts, tubeR, 32, 10, { tension: 0.22 });
   }
-  // 背板（局部 -z 侧）
-  batch.addBox('wood_golden_teak', cabW - boardT * 2, cabH - boardT * 2, 0.010, {
-    pos: [0, cabCenterY, -(cabD / 2 - 0.005)],
-    grain: 'y',
-    radius: 0.003,
+  // Rear chrome cross-bars
+  batch.addCylinder('metal_chrome', tubeR, tubeR, 0.59, 12, {
+    pos: [0, 0.052, -0.17],
+    rot: [0, 0, Math.PI / 2],
   });
-  // 中间层板（分上下两层开放格）
-  const midShelfY = wheelH + cabH * 0.52;
-  batch.addBox('wood_golden_teak', cabW - boardT * 2, 0.014, cabD - 0.020, {
-    pos: [0, midShelfY, 0.004],
-    grain: 'x',
-    radius: 0.003,
+  batch.addCylinder('metal_chrome', tubeR, tubeR, 0.59, 12, {
+    pos: [0, 0.655, -0.17],
+    rot: [0, 0, Math.PI / 2],
   });
 
-  // 2a. 上层开放格：白色游戏主机（圆角紧凑机身）
-  {
-    const hostY = midShelfY + 0.007 + 0.045;
-    batch.addBox('metal_black', 0.150, 0.008, 0.160, {
-      pos: [-0.10, midShelfY + 0.011, 0.01],
-      radius: 0.003,
-    });
-    batch.addBox('plastic_white', 0.180, 0.082, 0.190, {
-      pos: [-0.10, hostY, 0.01],
-      radius: 0.014,
-    });
-    // 正面（朝 +z）细长散热条
-    batch.addBox('metal_black', 0.090, 0.008, 0.004, {
-      pos: [-0.10, hostY - 0.012, 0.106],
-      radius: 0.001,
-    });
-    // 电源指示点
-    batch.addCylinder('metal_chrome', 0.005, 0.005, 0.004, 12, {
-      pos: [-0.10 + 0.055, hostY - 0.012, 0.106],
-      rot: [Math.PI / 2, 0, 0],
+  // 3. Warm walnut rounded tabletop (0.65 x 0.42 x 0.022 at y = 0.680)
+  batch.addBox('wood_golden_teak', 0.65, 0.022, 0.42, {
+    pos: [0, 0.680, 0],
+    grain: 'x',
+    radius: 0.007,
+  });
+
+  // 4. Under-table chrome wire laptop tray (y = 0.602) + closed dark laptop
+  const trayY = 0.602;
+  batch.addBox('metal_chrome', 0.46, 0.005, 0.006, { pos: [0, trayY, 0.13], radius: 0.002 });
+  batch.addBox('metal_chrome', 0.46, 0.005, 0.006, { pos: [0, trayY, -0.13], radius: 0.002 });
+  for (let i = -3; i <= 3; i++) {
+    batch.addBox('metal_chrome', 0.46, 0.004, 0.005, {
+      pos: [0, trayY, i * 0.038],
+      radius: 0.0015,
     });
   }
-
-  // 2b. 上层开放格：游戏手柄（黑白双色）
-  {
-    const gx = 0.14;
-    const gz = 0.02;
-    const gy = midShelfY + 0.007 + 0.022;
-    const yaw = -0.35;
-    const padM = new THREE.Matrix4().multiplyMatrices(
-      new THREE.Matrix4().makeTranslation(gx, gy, gz),
-      new THREE.Matrix4().makeRotationY(yaw)
-    );
-    const addPadPart = (matKey, geo, lx, ly, lz, rx = 0, ry = 0, rz = 0) => {
-      const localM = new THREE.Matrix4().compose(
-        new THREE.Vector3(lx, ly, lz),
-        new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)),
-        new THREE.Vector3(1, 1, 1)
-      );
-      localM.premultiply(padM);
-      batch.addGeo(matKey, geo, { matrix: localM, uvOffset: false });
-    };
-    addPadPart('plastic_white', new THREE.BoxGeometry(0.088, 0.026, 0.064), 0, 0.004, 0);
-    addPadPart('metal_black', new THREE.BoxGeometry(0.044, 0.010, 0.042), 0, 0.014, -0.006);
-    for (const side of [-1, 1]) {
-      addPadPart(
-        'plastic_white',
-        new THREE.CapsuleGeometry(0.016, 0.054, 6, 12),
-        side * 0.052,
-        -0.004,
-        0.022,
-        1.15,
-        0,
-        side * -0.28
-      );
-      addPadPart(
-        'metal_black',
-        new THREE.CapsuleGeometry(0.013, 0.042, 5, 10),
-        side * 0.046,
-        -0.008,
-        0.018,
-        1.15,
-        0,
-        side * -0.28
-      );
-      addPadPart('metal_black', new THREE.CylinderGeometry(0.009, 0.007, 0.014, 12), side * 0.020, 0.020, 0.012);
+  for (const hx of [-0.22, 0.22]) {
+    for (const hz of [-0.12, 0.12]) {
+      batch.addCylinder('metal_chrome', 0.003, 0.003, 0.068, 8, {
+        pos: [hx, trayY + 0.034, hz],
+      });
     }
   }
-
-  // 2c. 下层开放格：深灰理线盒 + 备用线材
-  {
-    const boxY = wheelH + boardT + 0.055;
-    batch.addBox('metal_black', 0.20, 0.10, 0.16, {
-      pos: [-0.10, boxY, 0.0],
-      radius: 0.008,
-    });
-    // 理线盒正面小孔
-    batch.addCylinder('metal_chrome', 0.010, 0.010, 0.004, 12, {
-      pos: [-0.10, boxY + 0.02, 0.082],
-      rot: [Math.PI / 2, 0, 0],
-    });
-    // 备用线材卷
-    batch.addTorus('metal_black', 0.045, 0.010, 8, 18, {
-      pos: [0.14, wheelH + boardT + 0.020, 0.0],
-      rot: [Math.PI / 2, 0, 0],
-    });
-    batch.addTorus('metal_black', 0.038, 0.009, 8, 18, {
-      pos: [0.14, wheelH + boardT + 0.040, 0.0],
-      rot: [Math.PI / 2, 0, 0],
-    });
-  }
-
-  // 立柱底座（固定在柜顶，靠近后侧 -0.05 支撑立柱）
-  batch.addBox('wood_golden_teak', 0.14, 0.020, 0.14, {
-    pos: [0, cabinetTopY + 0.010, -0.050],
-    grain: 'x',
+  batch.addBox('metal_black', 0.31, 0.015, 0.215, {
+    pos: [0, trayY + 0.011, 0],
     radius: 0.004,
   });
 
-  // --- 3. 可升降黑铁+胡桃木立柱（columnGroup，位于显示器背面 -z，绝不穿出屏幕正面） ---
-  const columnGroup = new THREE.Group();
-  columnGroup.name = 'cart_column';
-  columnGroup.userData.skipMerge = true;
-  group.add(columnGroup);
-
-  const colBatch = new GeometryBatcher(ctx);
-  // 黑铁方管立柱（可升降段，位于 z = -0.050 稳稳在显示器背面之后）
-  const colH = 0.48;
-  colBatch.addBox('metal_black', 0.036, colH, 0.036, {
-    pos: [0, colH / 2, -0.050],
-    radius: 0.004,
+  // 5. Cognac saddle-leather hanging magazine sling on left (-x) side + magazines + headphone
+  batch.addBox('leather_cognac', 0.008, 0.24, 0.30, {
+    pos: [-0.308, 0.51, -0.01],
+    rot: [0, 0, 0.14],
+    radius: 0.003,
   });
-  // 显示器背面 VESA 连接块（z = -0.024 连接立柱与屏幕背板）
-  colBatch.addBox('metal_black', 0.10, 0.10, 0.024, {
-    pos: [0, colH, -0.024],
-    radius: 0.004,
+  batch.addBox('leather_cognac', 0.008, 0.22, 0.30, {
+    pos: [-0.278, 0.50, -0.01],
+    rot: [0, 0, -0.14],
+    radius: 0.003,
   });
-  colBatch.commit(columnGroup, 'cartColumn');
-  columnGroup.traverse((o) => { o.userData.skipMerge = true; });
-
-  // --- 4. 27 寸显示器（独立 Group，随立柱升降） ---
-  const screenGroup = new THREE.Group();
-  screenGroup.name = 'cart_screen';
-  screenGroup.userData.skipMerge = true;
-  columnGroup.add(screenGroup);
-
-  const scrW = screenSize.width;   // 0.61
-  const scrH = screenSize.height;  // 0.36
-  const scrD = screenSize.depth;   // 0.024
-  const screenCenterLocalY = colH; // 相对 columnGroup 原点，居中贴在 VESA 块前方
-
-  const scrBatch = new GeometryBatcher(ctx);
-  // 显示器机身（极窄黑边框）
-  scrBatch.addBox('metal_black', scrW, scrH, scrD, {
-    pos: [0, screenCenterLocalY, 0],
-    grain: 'x',
-    radius: 0.006,
+  batch.addBox('leather_cognac', 0.042, 0.012, 0.30, {
+    pos: [-0.293, 0.392, -0.01],
+    radius: 0.005,
   });
-  // 底部微凸红外接收条
-  scrBatch.addBox('metal_black', 0.08, 0.010, 0.010, {
-    pos: [0, screenCenterLocalY - scrH / 2 - 0.004, 0.004],
+  // Two magazines tucked in leather sling
+  batch.addBox('fabric_indigo', 0.010, 0.22, 0.17, {
+    pos: [-0.296, 0.52, -0.03],
+    rot: [0, 0, 0.06],
     radius: 0.002,
   });
-  scrBatch.commit(screenGroup, 'cartScreenBody');
-  screenGroup.traverse((o) => { o.userData.skipMerge = true; });
+  batch.addBox('fabric_honey', 0.009, 0.20, 0.15, {
+    pos: [-0.285, 0.51, 0.03],
+    rot: [0, 0, -0.05],
+    radius: 0.002,
+  });
+  // Compact headphone draped on upper-left chrome bend
+  batch.addTorus('metal_black', 0.048, 0.007, 8, 16, {
+    pos: [-0.302, 0.615, -0.17],
+    rot: [0, Math.PI / 2, 0],
+    arc: Math.PI,
+  });
+  batch.addCylinder('fabric_olive', 0.025, 0.025, 0.020, 12, {
+    pos: [-0.302, 0.565, -0.17],
+    rot: [0, 0, Math.PI / 2],
+  });
 
-  // 屏幕正面贴图（独立 Mesh，Canvas 贴图 + 自发光）
-  const screenTex = makeGamingScreenTexture(THREE);
+  // 6. Desktop Setup (y = 0.691): 27" monitor + rear stand + lightbar + keyboard + mouse + portable mini-PC/speaker
+  const topY = 0.691;
+  const monY = topY + 0.255;
+  // Flat base & slim rear stand neck (strictly behind monitor body at z = -0.135)
+  batch.addBox('metal_black', 0.18, 0.008, 0.16, {
+    pos: [0, topY + 0.004, -0.08],
+    radius: 0.002,
+  });
+  batch.addBox('metal_black', 0.048, 0.24, 0.018, {
+    pos: [0, topY + 0.125, -0.138],
+    radius: 0.003,
+  });
+  // 27" monitor chassis
+  batch.addBox('metal_black', 0.61, 0.36, 0.020, {
+    pos: [0, monY, -0.11],
+    radius: 0.005,
+  });
+  // Top clip-on monitor lightbar housing
+  const lbY = monY + 0.186;
+  batch.addBox('metal_black', 0.42, 0.018, 0.024, {
+    pos: [0, lbY, -0.10],
+    radius: 0.006,
+  });
+  // Compact 65% mechanical keyboard + off-white mouse + desk dial + portable handle mini-PC/speaker
+  batch.addBox('metal_black', 0.31, 0.018, 0.115, {
+    pos: [-0.06, topY + 0.010, 0.07],
+    rot: [-0.06, 0, 0],
+    radius: 0.004,
+  });
+  batch.addBox('plastic_white', 0.058, 0.026, 0.100, {
+    pos: [0.19, topY + 0.013, 0.08],
+    radius: 0.010,
+  });
+  batch.addCylinder('metal_black', 0.028, 0.028, 0.018, 18, {
+    pos: [0.075, topY + 0.009, -0.005],
+  });
+  batch.addBox('metal_black', 0.095, 0.165, 0.125, {
+    pos: [-0.24, topY + 0.083, -0.03],
+    radius: 0.010,
+  });
+  batch.addTorus('metal_black', 0.036, 0.006, 8, 16, {
+    pos: [-0.24, topY + 0.165, -0.03],
+    arc: Math.PI,
+  });
+
+  batch.commit(group, 'bauhausCart');
+
+  // Independent emissive screen & lightbar strip
+  const screenTex = makeScreenTexture();
   const screenMat = new THREE.MeshStandardMaterial({
     map: screenTex,
     emissiveMap: screenTex,
     emissive: new THREE.Color(0xffffff),
-    emissiveIntensity: 0.0,
-    roughness: 0.35,
+    emissiveIntensity: 0.15,
+    roughness: 0.30,
     metalness: 0.0,
   });
   screenMat.name = 'gaming_cart_screen';
-  const screenGeo = new THREE.PlaneGeometry(scrW - 0.020, scrH - 0.020);
-  const screenMesh = new THREE.Mesh(screenGeo, screenMat);
+  const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.59, 0.34), screenMat);
   screenMesh.name = 'gaming_cart_screen_mesh';
-  screenMesh.position.set(0, screenCenterLocalY, scrD / 2 + 0.0008);
-  screenMesh.receiveShadow = false;
+  screenMesh.position.set(0, monY, -0.099);
   screenMesh.castShadow = false;
-  screenMesh.userData.skipMerge = true;
-  screenGroup.add(screenMesh);
+  screenMesh.receiveShadow = false;
+  group.add(screenMesh);
 
-  // 登记锚点 'tvScreen' 与自发光（动画中自驱 emissiveIntensity）
-  const tvAnchor = new THREE.Object3D();
-  tvAnchor.name = 'anchor_tvScreen';
-  tvAnchor.position.set(0, screenCenterLocalY, scrD / 2 + 0.03);
-  screenGroup.add(tvAnchor);
-  if (typeof ctx.addAnchor === 'function') {
-    ctx.addAnchor('tvScreen', tvAnchor);
-  }
-  if (typeof ctx.addEmissive === 'function') {
-    ctx.addEmissive('tvScreen', screenMat, { day: 0.0, dusk: 0.0, night: 0.0 });
-  }
+  const lightbarMat = new THREE.MeshStandardMaterial({
+    color: 0xfff0d0,
+    emissive: new THREE.Color(0xffd296),
+    emissiveIntensity: 0.18,
+    roughness: 0.4,
+  });
+  lightbarMat.name = 'bauhaus_lightbar_strip';
+  const lbMesh = new THREE.Mesh(new THREE.BoxGeometry(0.39, 0.004, 0.014), lightbarMat);
+  lbMesh.position.set(0, lbY - 0.011, -0.098);
+  lbMesh.castShadow = false;
+  group.add(lbMesh);
 
-  // 提交推车主体合批
-  batch.commit(group, 'cartBody');
-  group.traverse((o) => { o.userData.skipMerge = true; });
+  // Mark every child so casework/index.js static merge never absorbs the moving cart
+  group.traverse((o) => {
+    o.userData.skipMerge = true;
+  });
 
-  // --- 5. 动画状态与碰撞盒 ---
-  // 立柱升降：hidden 时屏中心 y=0.84（顶 y=1.02 <= 1.10 藏布帘后）；gaming 时屏中心 y=0.98
-  const hiddenScreenCenterY = 0.84;
-  const gamingScreenCenterYVal = gamingScreenCenterY;
-  // columnGroup 原点 y = cabinetTopY；屏中心相对 columnGroup 原点 = screenCenterLocalY
-  const hiddenColY = hiddenScreenCenterY - screenCenterLocalY;
-  const gamingColY = gamingScreenCenterYVal - screenCenterLocalY;
+  const anchor = new THREE.Object3D();
+  anchor.name = 'anchor_tvScreen';
+  anchor.position.set(0, monY, -0.08);
+  group.add(anchor);
+  if (typeof ctx.addAnchor === 'function') ctx.addAnchor('tvScreen', anchor);
+  if (typeof ctx.addEmissive === 'function') ctx.addEmissive('tvScreen', screenMat, { day: 0, dusk: 0, night: 0 });
 
-  let animT = 0; // 0 = hidden, 1 = gaming
-  let targetT = 0;
-  let animating = false;
-  let pendingEnvUpdate = false;
+  // 7. Three smooth states: 'window' (default), 'bed', 'sofa'
+  const STATES = {
+    window: { x: 0.27, z: 0.66, rotY: Math.PI / 2, screen: 0.12, lb: 0.15, dim: 0.45 },
+    bed:    { x: 1.24, z: 1.46, rotY: Math.PI,     screen: 0.65, lb: 0.65, dim: 1.0 },
+    sofa:   { x: 0.88, z: 1.78, rotY: 0.92,        screen: 0.65, lb: 0.65, dim: 1.0 },
+  };
 
-  // 动态碰撞盒（默认停在东墙推车暗格）
-  const cartCollider = (typeof ctx.addCollider === 'function')
-    ? ctx.addCollider({
-        minX: 2.20,
-        maxX: 2.72,
-        minZ: 3.06,
-        maxZ: 3.58,
-        name: '移动游戏推车',
-      })
+  const cartCollider = typeof ctx.addCollider === 'function'
+    ? ctx.addCollider({ minX: 0.04, maxX: 0.50, minZ: 0.34, maxZ: 0.98, name: '包豪斯移动边几' })
     : null;
 
-  const smoothstep = (t) => t * t * (3 - 2 * t);
-  const lerp = (a, b, t) => a + (b - a) * t;
+  const updateCollider = (x, z) => {
+    if (!cartCollider) return;
+    cartCollider.minX = x - 0.30;
+    cartCollider.maxX = x + 0.30;
+    cartCollider.minZ = z - 0.28;
+    cartCollider.maxZ = z + 0.28;
+  };
 
-  // 更新推车变换、立柱高度、屏幕发光与碰撞盒
-  function applyState(t) {
-    const s = smoothstep(t);
-    const x = lerp(dock.x, gaming.x, s);
-    const z = lerp(dock.z, gaming.z, s);
-    const rotY = lerp(dock.rotY, gaming.rotY, s);
-
+  let anim = null;
+  function applyPose(x, z, rotY, scr, lb, dim) {
     group.position.set(x, 0, z);
     group.rotation.y = rotY;
-
-    // 立柱升降
-    columnGroup.position.y = lerp(hiddenColY, gamingColY, s);
-
-    // 屏幕自发光与息屏（hidden 时息屏哑黑，拉出时平滑亮起温馨游戏界面）
-    screenMat.color.setScalar(0.06 + 0.94 * s);
-    screenMat.emissiveIntensity = s * 0.65;
-
-    // 动态碰撞盒（推车占地约 0.52 × 0.36，随位置旋转近似为轴对齐盒）
-    if (cartCollider) {
-      const halfW = 0.28;
-      const halfD = 0.28;
-      cartCollider.minX = x - halfW;
-      cartCollider.maxX = x + halfW;
-      cartCollider.minZ = z - halfD;
-      cartCollider.maxZ = z + halfD;
-    }
+    screenMat.color.setScalar(dim);
+    screenMat.emissiveIntensity = scr;
+    lightbarMat.emissiveIntensity = lb;
+    updateCollider(x, z);
   }
 
-  // 初始状态：hidden
-  applyState(0);
+  const initKey = STATES[ctx.state?.gamingMode] ? ctx.state.gamingMode : 'window';
+  const initS = STATES[initKey];
+  applyPose(initS.x, initS.z, initS.rotY, initS.screen, initS.lb, initS.dim);
 
-  // 监听 gamingMode 事件
+  function setState(mode) {
+    const norm = mode === 'hidden' ? 'window' : (mode === 'gaming' ? 'sofa' : mode);
+    const target = STATES[norm];
+    if (!target) return;
+    anim = {
+      t: 0,
+      dur: 0.85,
+      from: {
+        x: group.position.x,
+        z: group.position.z,
+        rotY: group.rotation.y,
+        screen: screenMat.emissiveIntensity,
+        lb: lightbarMat.emissiveIntensity,
+        dim: screenMat.color.r,
+      },
+      to: target,
+    };
+  }
+
   if (typeof ctx.on === 'function') {
-    ctx.on('gamingMode', (mode) => {
-      targetT = mode === 'gaming' ? 1 : 0;
-      animating = true;
-    });
+    ctx.on('gamingMode', setState);
   }
 
-  // 每帧动画（0.9s smoothstep）
   if (typeof ctx.onFrame === 'function') {
     ctx.onFrame((dt) => {
-      if (!animating) return;
-      const speed = 1 / 0.9; // 0.9s 完成
-      const dir = targetT > animT ? 1 : -1;
-      animT += dir * speed * dt;
-      if (animT >= 1) { animT = 1; animating = false; pendingEnvUpdate = true; }
-      if (animT <= 0) { animT = 0; animating = false; pendingEnvUpdate = true; }
-      applyState(animT);
-      if (pendingEnvUpdate && !animating) {
-        pendingEnvUpdate = false;
+      if (!anim) return;
+      anim.t += dt;
+      const k = Math.min(1, anim.t / anim.dur);
+      const e = k * k * (3 - 2 * k);
+      const lerp = (a, b) => a + (b - a) * e;
+      applyPose(
+        lerp(anim.from.x, anim.to.x),
+        lerp(anim.from.z, anim.to.z),
+        lerp(anim.from.rotY, anim.to.rotY),
+        lerp(anim.from.screen, anim.to.screen),
+        lerp(anim.from.lb, anim.to.lb),
+        lerp(anim.from.dim, anim.to.dim)
+      );
+      if (k >= 1) {
+        anim = null;
         if (typeof ctx.requestEnvUpdate === 'function') ctx.requestEnvUpdate();
       }
     });

@@ -58,7 +58,7 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
   if (!ctx.state.blindMount) ctx.state.blindMount = 'flush';
   if (ctx.state.blindDrop === undefined) ctx.state.blindDrop = 1;
   if (ctx.state.doorAngle === undefined) ctx.state.doorAngle = 35;
-  if (!ctx.state.gamingMode) ctx.state.gamingMode = 'hidden';
+  if (!ctx.state.gamingMode) ctx.state.gamingMode = 'window';
   if (!ctx.state.lamps || typeof ctx.state.lamps !== 'object') {
     ctx.state.lamps = getDefaultLampsForMood(ctx.state.mood || 'day');
   }
@@ -91,7 +91,7 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
     const moodTxt = MOOD_LABELS[ctx.state.mood] || '白天';
     const schemeTxt = `方案${ctx.state.wallScheme || 'A'}`;
     const mountTxt = ctx.state.blindMount === 'inset' ? '百叶内嵌' : '百叶齐平';
-    const gamingTxt = ctx.state.gamingMode === 'gaming' ? ' · 游戏模式' : '';
+    const gamingTxt = ctx.state.gamingMode === 'bed' ? ' · 贴床追剧' : (ctx.state.gamingMode === 'sofa' ? ' · 沙发开玩' : '');
     return `${moodTxt} · ${schemeTxt} · ${mountTxt}${gamingTxt}`;
   }
 
@@ -210,12 +210,13 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
           <input type="range" class="ui-range" data-slider="doorAngle" min="0" max="85" step="1" value="${initDoorDeg}" aria-label="房门开合" />
         </div>
 
-        <!-- 游戏推车（隐藏移动游戏推车） -->
+        <!-- 移动边几（包豪斯 C 型移动边几三态） -->
         <div class="ui-sub-row">
-          <div class="ui-sec-head"><span>游戏推车</span></div>
-          <div class="ui-grid-2" data-group="gamingMode">
-            <button type="button" class="ui-opt-btn" data-val="hidden">收纳隐身</button>
-            <button type="button" class="ui-opt-btn" data-val="gaming">拉出开玩</button>
+          <div class="ui-sec-head"><span>移动边几</span></div>
+          <div class="ui-grid-3" data-group="gamingMode">
+            <button type="button" class="ui-opt-btn" data-val="window">靠窗边几</button>
+            <button type="button" class="ui-opt-btn" data-val="bed">贴床追剧</button>
+            <button type="button" class="ui-opt-btn" data-val="sofa">沙发开玩</button>
           </div>
         </div>
       </div>
@@ -420,7 +421,7 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
     syncActiveButtons(panel.querySelector('[data-group="mood"]'), '.ui-opt-btn', ctx.state.mood);
     syncActiveButtons(panel.querySelector('[data-group="wallScheme"]'), '.ui-opt-btn', ctx.state.wallScheme);
     syncActiveButtons(panel.querySelector('[data-group="blindMount"]'), '.ui-opt-btn', ctx.state.blindMount || 'flush');
-    syncActiveButtons(panel.querySelector('[data-group="gamingMode"]'), '.ui-opt-btn', ctx.state.gamingMode || 'hidden');
+    syncActiveButtons(panel.querySelector('[data-group="gamingMode"]'), '.ui-opt-btn', ctx.state.gamingMode || 'window');
     syncActiveButtons(panel.querySelector('[data-group="quality"]'), '.ui-opt-btn', ctx.quality);
     syncActiveButtons(panel.querySelector('[data-group="bedding"]'), '.ui-swatch-btn', activeBedding);
     syncActiveButtons(panel.querySelector('[data-group="cabinet"]'), '.ui-swatch-btn', activeCabinet);
@@ -563,10 +564,12 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
       } else if (group === 'blindMount') {
         ctx.emit('blindMount', val);
       } else if (group === 'gamingMode') {
-        ctx.state.gamingMode = val === 'gaming' ? 'gaming' : 'hidden';
-        ctx.emit('gamingMode', ctx.state.gamingMode);
+        const nextM = (val === 'bed' || val === 'sofa') ? val : 'window';
+        ctx.state.gamingMode = nextM;
+        ctx.emit('gamingMode', nextM);
         if (showToast) {
-          showToast(ctx.state.gamingMode === 'gaming' ? '游戏推车已拉出，开玩！' : '游戏推车已收纳隐身');
+          const msg = nextM === 'bed' ? '包豪斯移动边几已滑至床边，躺床追剧！' : (nextM === 'sofa' ? '移动边几与懒人沙发就位，开玩！' : '移动边几已优雅停回靠窗海报下');
+          showToast(msg);
         }
       } else if (group === 'quality') {
         ctx.emit('quality', val);
@@ -703,7 +706,10 @@ export function createPanel(ctx, { uiRoot, controls, floorplan, showToast } = {}
   ctx.on('blindTilt', syncAllUI);
   ctx.on('doorAngle', syncDoorControls);
   ctx.on('gamingMode', (val) => {
-    ctx.state.gamingMode = val === 'gaming' ? 'gaming' : 'hidden';
+    const norm = val === 'hidden' ? 'window' : (val === 'gaming' ? 'sofa' : val);
+    if (norm === 'window' || norm === 'bed' || norm === 'sofa') {
+      ctx.state.gamingMode = norm;
+    }
     syncAllUI();
   });
   ctx.on('lampToggle', syncLampPills);

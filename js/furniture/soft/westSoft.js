@@ -251,22 +251,7 @@ export function buildWestSoft(ctx, chestLampCfg, westCfg) {
   }
   add(potG);
 
-  /* ---------- 4. Rattan laundry hamper (east wall, north of nightstand) ---------- */
-  const ham = (ctx.config && ctx.config.decor && ctx.config.decor.laundryHamper) ||
-    { x: 2.55, z: 1.96, r: 0.15, h: 0.44 };
-  const hamG = new THREE.Group();
-  hamG.position.set(ham.x, 0, ham.z);
-  const rattan = mat('rattan_weave', new THREE.MeshStandardMaterial({ color: 0xb08a55, roughness: 0.85 }));
-  const hamBody = new THREE.Mesh(new THREE.CylinderGeometry(ham.r, ham.r * 0.82, ham.h, 22, 1, true), rattan);
-  hamBody.position.y = ham.h / 2; hamBody.castShadow = true; hamBody.receiveShadow = true;
-  hamBody.material.side = THREE.DoubleSide;
-  hamG.add(hamBody);
-  const hamBottom = new THREE.Mesh(new THREE.CircleGeometry(ham.r * 0.82, 22), rattan);
-  hamBottom.rotation.x = -Math.PI / 2; hamBottom.position.y = 0.004; hamG.add(hamBottom);
-  const clothMat = mat('fabric_linen_oat', new THREE.MeshStandardMaterial({ color: 0xd8cbb0, roughness: 0.95 }));
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(ham.r, 0.022, 8, 24), clothMat);
-  rim.rotation.x = Math.PI / 2; rim.position.y = ham.h; rim.castShadow = true; hamG.add(rim);
-  add(hamG);
+  /* ---------- 4. Laundry hamper removed in V3.2 ---------- */
 
   /* ---------- 5. Deep-sea-blue corduroy Togo beanbag sofa ---------- */
   const bbCfg = (ctx.config && ctx.config.beanbag) || {
@@ -323,16 +308,16 @@ export function buildWestSoft(ctx, chestLampCfg, westCfg) {
   updateCollider(bbCfg.hidden.x, bbCfg.hidden.z, bbCfg.hidden.rotY);
 
   // Animation state
-  let mode = (ctx.state && ctx.state.gamingMode) || 'hidden';
+  let mode = (ctx.state && (ctx.state.gamingMode === 'sofa' || ctx.state.gamingMode === 'gaming')) ? 'gaming' : 'hidden';
   let from = { ...bbCfg[mode] }, to = { ...bbCfg[mode] };
   let tAnim = 1;
   const DUR = 0.9;
   if (ctx.on) {
     ctx.on('gamingMode', (m) => {
-      if (m !== 'hidden' && m !== 'gaming') return;
+      const key = (m === 'sofa' || m === 'gaming') ? 'gaming' : 'hidden';
       from = { x: sofa.position.x, z: sofa.position.z, rotY: sofa.rotation.y };
-      to = { ...bbCfg[m] };
-      tAnim = 0; mode = m;
+      to = { ...bbCfg[key] };
+      tAnim = 0; mode = key;
     });
   }
   if (ctx.onFrame) {
